@@ -61,7 +61,7 @@ jobs:
         run: |
           mkdir -p build
           ./godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --import
-          ./godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --path . --export-debug Android build/CROWN-RUSSIA-2.apk
+          ./godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --verbose --path . --export-debug Android build/CROWN-RUSSIA-2.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

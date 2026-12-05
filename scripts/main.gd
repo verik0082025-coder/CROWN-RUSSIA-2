@@ -1,6 +1,11 @@
 extends Node3D
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
+const VEHICLE_SCRIPT = preload("res://scripts/vehicles/vehicle_controller.gd")
+const VEHICLE_HUD_SCRIPT = preload("res://scripts/vehicles/vehicle_hud.gd")
+
+var demo_vehicle: CharacterBody3D
+var vehicle_hud: CanvasLayer
 
 func _ready() -> void:
 	_build_environment()
@@ -8,6 +13,70 @@ func _ready() -> void:
 	var player := PLAYER_SCENE.instantiate()
 	player.position = Vector3(0.0, 1.2, 8.0)
 	add_child(player)
+	_spawn_demo_vehicle()
+
+func _spawn_demo_vehicle() -> void:
+	demo_vehicle = VEHICLE_SCRIPT.new()
+	demo_vehicle.name = "CrownDemoVehicle"
+	demo_vehicle.position = Vector3(7.0, 0.8, 8.0)
+	add_child(demo_vehicle)
+	var catalog: Array[Dictionary] = ModManager.get_vehicle_catalog()
+	if not catalog.is_empty():
+		var model := ModManager.load_vehicle_model(catalog[0])
+		if model != null:
+			demo_vehicle.set_model(model)
+	vehicle_hud = VEHICLE_HUD_SCRIPT.new()
+	add_child(vehicle_hud)
+	vehicle_hud.visible = false
+	vehicle_hud.controls_changed.connect(_on_vehicle_controls)
+	vehicle_hud.exit_requested.connect(_exit_vehicle)
+	vehicle_hud.paint_requested.connect(_on_vehicle_paint)
+	var enter_button := Button.new()
+	enter_button.text = "СЕСТЬ В АВТО"
+	enter_button.custom_minimum_size = Vector2(150.0, 48.0)
+	enter_button.anchor_left = 1.0
+	enter_button.anchor_right = 1.0
+	enter_button.anchor_top = 1.0
+	enter_button.anchor_bottom = 1.0
+	enter_button.offset_left = -174.0
+	enter_button.offset_right = -16.0
+	enter_button.offset_top = -270.0
+	enter_button.offset_bottom = -218.0
+	var enter_layer := CanvasLayer.new()
+	enter_layer.name = "VehicleEnterLayer"
+	add_child(enter_layer)
+	enter_layer.add_child(enter_button)
+	enter_button.pressed.connect(_enter_vehicle)
+
+func _enter_vehicle() -> void:
+	if demo_vehicle == null:
+		return
+	demo_vehicle.set_active(true)
+	vehicle_hud.visible = true
+	for child in get_children():
+		if child is CharacterBody3D and child != demo_vehicle:
+			var player_camera := child.find_child("Camera3D", true, false)
+			if player_camera is Camera3D:
+				player_camera.current = false
+
+func _exit_vehicle() -> void:
+	if demo_vehicle == null:
+		return
+	demo_vehicle.set_active(false)
+	vehicle_hud.visible = false
+	for child in get_children():
+		if child is CharacterBody3D and child != demo_vehicle:
+			var player_camera := child.find_child("Camera3D", true, false)
+			if player_camera is Camera3D:
+				player_camera.current = true
+
+func _on_vehicle_controls(throttle: float, steering: float) -> void:
+	if demo_vehicle != null:
+		demo_vehicle.set_controls(throttle, steering)
+
+func _on_vehicle_paint(color: Color) -> void:
+	if demo_vehicle != null:
+		demo_vehicle.set_paint(color)
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()

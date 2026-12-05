@@ -71,10 +71,11 @@ func set_swimming(value: bool) -> void:
 	if swimming:
 		flight_active = false
 		velocity.y = 0.0
+		position.y = 0.55
 
 func _physics_process(delta: float) -> void:
 	if swimming:
-		velocity.y = move_toward(velocity.y, 0.6, delta * 2.0)
+		velocity.y = 0.0
 		var swim_keyboard := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		var swim_input := mobile_move if mobile_move.length() > 0.05 else swim_keyboard
 		var swim_dir := (transform.basis * Vector3(swim_input.x, 0.0, swim_input.y)).normalized()

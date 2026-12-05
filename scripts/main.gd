@@ -13,6 +13,7 @@ var graphics_far_distance := 350.0
 var player_ref: CharacterBody3D
 var tablet_panel: PanelContainer
 var balance_label: Label
+var balance_hud_label: Label
 var player_balance := 250000
 var owned_businesses: Dictionary = {}
 var business_income_timer: Timer
@@ -141,6 +142,16 @@ func _create_tablet() -> void:
 	open.offset_top = 18.0
 	open.offset_bottom = 68.0
 	layer.add_child(open)
+	balance_hud_label = Label.new()
+	balance_hud_label.anchor_left = 0.5
+	balance_hud_label.anchor_right = 0.5
+	balance_hud_label.offset_left = -115.0
+	balance_hud_label.offset_right = 115.0
+	balance_hud_label.offset_top = 18.0
+	balance_hud_label.offset_bottom = 54.0
+	balance_hud_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	balance_hud_label.add_theme_font_size_override("font_size", 21)
+	layer.add_child(balance_hud_label)
 	tablet_panel = PanelContainer.new()
 	tablet_panel.anchor_left = 0.5
 	tablet_panel.anchor_right = 0.5
@@ -262,6 +273,8 @@ func _collect_business_income() -> void:
 func _update_balance_ui() -> void:
 	if is_instance_valid(balance_label):
 		balance_label.text = "БАЛАНС: $%d" % player_balance
+	if is_instance_valid(balance_hud_label):
+		balance_hud_label.text = "$%d" % player_balance
 
 func _save_player_data() -> void:
 	var save := ConfigFile.new()

@@ -69,6 +69,7 @@ func _spawn_demo_vehicle() -> void:
 	vehicle_hud.paint_requested.connect(_on_vehicle_paint)
 	vehicle_hud.camera_toggle_requested.connect(_toggle_vehicle_camera)
 	vehicle_hud.camera_dragged.connect(_drag_vehicle_camera)
+	vehicle_hud.handbrake_changed.connect(_set_vehicle_handbrake)
 	var enter_button := Button.new()
 	enter_vehicle_button = enter_button
 	enter_button.text = "СЕСТЬ В АВТО"
@@ -142,6 +143,10 @@ func _drag_vehicle_camera(delta: Vector2) -> void:
 	if demo_vehicle != null:
 		demo_vehicle.drag_camera(delta)
 
+func _set_vehicle_handbrake(pressed: bool) -> void:
+	if demo_vehicle != null:
+		demo_vehicle.set_handbrake(pressed)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not builder_active:
 		return
@@ -165,8 +170,14 @@ func _open_builder() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 22)
 	box.add_child(title)
-	_add_tablet_button(box, "ДОРОГА", func(): builder_kind = "road")
-	_add_tablet_button(box, "ДОМ", func(): builder_kind = "house")
+	_add_tablet_button(box, "ДОРОГА", func():
+		builder_kind = "road"
+		tablet_panel.visible = false
+	)
+	_add_tablet_button(box, "ДОМ", func():
+		builder_kind = "house"
+		tablet_panel.visible = false
+	)
 	_add_tablet_button(box, "УДАЛИТЬ ПОСЛЕДНЕЕ", _remove_last_built)
 	_add_tablet_button(box, "ВЫЙТИ ИЗ СТРОЙКИ", func():
 		builder_active = false

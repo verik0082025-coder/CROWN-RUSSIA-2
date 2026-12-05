@@ -28,7 +28,7 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
-        run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+        run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313" "cmake;3.10.2.4988404"
 
       - name: Download Godot 4.3 editor
         run: |
@@ -43,6 +43,17 @@ jobs:
           unzip -q templates.tpz -d templates
           cp templates/templates/android_debug.apk "$HOME/.local/share/godot/export_templates/4.3.stable/"
           cp templates/templates/android_release.apk "$HOME/.local/share/godot/export_templates/4.3.stable/"
+
+      - name: Configure Godot Android SDK paths
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
 
       - name: Import project and export Android APK
         run: |

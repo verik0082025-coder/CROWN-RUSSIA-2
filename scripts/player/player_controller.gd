@@ -44,6 +44,7 @@ func _create_mobile_hud() -> void:
 	hud.movement_changed.connect(func(value: Vector2): mobile_move = value)
 	hud.sprint_changed.connect(func(value: bool): mobile_sprint = value)
 	hud.camera_toggle_requested.connect(_toggle_camera)
+	hud.camera_dragged.connect(_on_camera_dragged)
 	hud.flight_toggle_requested.connect(_toggle_flight)
 	hud.flight_vertical_changed.connect(func(value: float): mobile_flight_vertical = value)
 
@@ -56,20 +57,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_rotate_camera(event.relative.x, event.relative.y, mouse_sensitivity)
 
 # Swipe anywhere on the open right half of the screen to rotate the camera.
-func _input(event: InputEvent) -> void:
-	var screen_size: Vector2 = get_viewport().get_visible_rect().size
-	if event is InputEventScreenTouch:
-		if event.pressed:
-			var reserved_top: bool = event.position.x > screen_size.x - 195.0 and event.position.y < 345.0
-			var reserved_bottom: bool = event.position.x > screen_size.x - 205.0 and event.position.y > screen_size.y - 220.0
-			var can_look: bool = event.position.x > screen_size.x * 0.38 and not reserved_top and not reserved_bottom
-			if can_look and _touch_look_id == -1:
-				_touch_look_id = event.index
-				_last_touch = event.position
-		elif event.index == _touch_look_id:
-			_touch_look_id = -1
-	elif event is InputEventScreenDrag and event.index == _touch_look_id:
-		_rotate_camera(event.relative.x, event.relative.y, touch_sensitivity)
+func _on_camera_dragged(delta: Vector2) -> void:
+	_rotate_camera(delta.x, delta.y, touch_sensitivity)
 
 func _rotate_camera(dx: float, dy: float, sensitivity: float) -> void:
 	rotate_y(-dx * sensitivity)

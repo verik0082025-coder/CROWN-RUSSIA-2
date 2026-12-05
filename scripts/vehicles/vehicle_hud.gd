@@ -1,96 +1,101 @@
-extends CanvasLayer
+extends Control
 class_name VehicleHUD
 
 signal controls_changed(throttle: float, steering: float)
 signal exit_requested
 signal paint_requested(color: Color)
 
-var throttle := 0.0
-var steering := 0.0
-var _held := {"gas": false, "reverse": false, "left": false, "right": false}
+var _stick_id := -1
+var _stick_value := Vector2.ZERO
+var _gas_id := -1
+var _brake_id := -1
 
 func _ready() -> void:
-	var root := Control.new()
-	root.name = "DrivingControls"
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(root)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	queue_redraw()
 
-	# Large thumb controls: steering on the left, accelerator/reverse on the right.
-	_add_hold_button(root, "◀", "left", false, 30.0, 138.0)
-	_add_hold_button(root, "▶", "right", false, 150.0, 258.0)
-	_add_hold_button(root, "ГАЗ", "gas", true, -258.0, -150.0)
-	_add_hold_button(root, "НАЗАД", "reverse", true, -138.0, -30.0)
+func _input(event: InputEvent) -> void:
+	var s := get_viewport_rect().size
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if event.position.x < s.x * 0.46 and event.position.y > s.y * 0.48 and _stick_id == -1:
+				_stick_id = event.index
+				_update_stick(event.position, s)
+				get_viewport().set_input_as_handled()
+			elif _inside_gas(event.position, s) and _gas_id == -1:
+				_gas_id = event.index
+				_emit_controls()
+				get_viewport().set_input_as_handled()
+			elif _inside_brake(event.position, s) and _brake_id == -1:
+				_brake_id = event.index
+				_emit_controls()
+				get_viewport().set_input_as_handled()
+			elif _inside_exit(event.position, s):
+				exit_requested.emit()
+				get_viewport().set_input_as_handled()
+			elif _inside_paint(event.position, s):
+				var color_index := clampi(int((event.position.x - s.x * 0.32) / (s.x * 0.12)), 0, 2)
+				var colors := [Color(0.82, 0.035, 0.07), Color(0.04, 0.12, 0.85), Color(0.035, 0.035, 0.04)]
+				paint_requested.emit(colors[color_index])
+				get_viewport().set_input_as_handled()
+		else:
+			if event.index == _stick_id:
+				_stick_id = -1
+				_stick_value = Vector2.ZERO
+				_emit_controls()
+				queue_redraw()
+				get_viewport().set_input_as_handled()
+			if event.index == _gas_id:
+				_gas_id = -1
+				_emit_controls()
+				get_viewport().set_input_as_handled()
+			if event.index == _brake_id:
+				_brake_id = -1
+				_emit_controls()
+				get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag and event.index == _stick_id:
+		_update_stick(event.position, s)
+		get_viewport().set_input_as_handled()
 
-	var garage := HBoxContainer.new()
-	garage.anchor_left = 0.5
-	garage.anchor_right = 0.5
-	garage.anchor_top = 0.0
-	garage.anchor_bottom = 0.0
-	garage.offset_left = -190.0
-	garage.offset_right = 190.0
-	garage.offset_top = 16.0
-	garage.offset_bottom = 62.0
-	garage.add_theme_constant_override("separation", 8)
-	root.add_child(garage)
-	_add_paint_button(garage, Color(0.82, 0.035, 0.07), "КРАСНЫЙ")
-	_add_paint_button(garage, Color(0.04, 0.12, 0.85), "СИНИЙ")
-	_add_paint_button(garage, Color(0.04, 0.04, 0.045), "ЧЁРНЫЙ")
+func _inside_gas(p: Vector2, s: Vector2) -> bool:
+	return p.x > s.x * 0.78 and p.y > s.y * 0.48
 
-	var exit_button := Button.new()
-	exit_button.text = "ВЫЙТИ ИЗ АВТО"
-	exit_button.custom_minimum_size = Vector2(150.0, 42.0)
-	exit_button.anchor_left = 0.5
-	exit_button.anchor_right = 0.5
-	exit_button.anchor_top = 0.0
-	exit_button.anchor_bottom = 0.0
-	exit_button.offset_left = -75.0
-	exit_button.offset_right = 75.0
-	exit_button.offset_top = 70.0
-	exit_button.offset_bottom = 112.0
-	exit_button.pressed.connect(func(): exit_requested.emit())
-	root.add_child(exit_button)
+func _inside_brake(p: Vector2, s: Vector2) -> bool:
+	return p.x > s.x * 0.55 and p.x <= s.x * 0.78 and p.y > s.y * 0.48
 
-func _add_hold_button(parent: Control, caption: String, key: String, right_side: bool, left_offset: float, right_offset: float) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.anchor_top = 1.0
-	button.anchor_bottom = 1.0
-	button.custom_minimum_size = Vector2(108.0, 104.0)
-	button.offset_top = -132.0
-	button.offset_bottom = -28.0
-	if right_side:
-		button.anchor_left = 1.0
-		button.anchor_right = 1.0
-	else:
-		button.anchor_left = 0.0
-		button.anchor_right = 0.0
-	button.offset_left = left_offset
-	button.offset_right = right_offset
-	button.add_theme_font_size_override("font_size", 25 if caption.length() <= 2 else 19)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.055, 0.065, 0.08, 0.88)
-	normal.border_color = Color(0.85, 0.88, 0.94, 0.85)
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(20)
-	button.add_theme_stylebox_override("normal", normal)
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.72, 0.10, 0.08, 0.96)
-	button.add_theme_stylebox_override("pressed", pressed)
-	button.button_down.connect(func(): _set_control(key, true))
-	button.button_up.connect(func(): _set_control(key, false))
-	parent.add_child(button)
+func _inside_exit(p: Vector2, s: Vector2) -> bool:
+	return Rect2(s.x * 0.43, 12.0, s.x * 0.14, 54.0).has_point(p)
 
-func _add_paint_button(parent: HBoxContainer, color: Color, caption: String) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size = Vector2(116.0, 42.0)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.pressed.connect(func(): paint_requested.emit(color))
-	parent.add_child(button)
+func _inside_paint(p: Vector2, s: Vector2) -> bool:
+	return Rect2(s.x * 0.32, 12.0, s.x * 0.36, 54.0).has_point(p)
 
-func _set_control(key: String, pressed: bool) -> void:
-	_held[key] = pressed
-	throttle = (1.0 if _held["gas"] else 0.0) - (1.0 if _held["reverse"] else 0.0)
-	steering = (1.0 if _held["right"] else 0.0) - (1.0 if _held["left"] else 0.0)
-	controls_changed.emit(throttle, steering)
+func _update_stick(p: Vector2, s: Vector2) -> void:
+	var center := Vector2(s.x * 0.17, s.y * 0.78)
+	_stick_value = ((p - center) / 74.0).limit_length(1.0)
+	_emit_controls()
+	queue_redraw()
+
+func _emit_controls() -> void:
+	var throttle := 1.0 if _gas_id != -1 else (-1.0 if _brake_id != -1 else 0.0)
+	controls_changed.emit(throttle, _stick_value.x)
+
+func _draw() -> void:
+	var s := get_viewport_rect().size
+	var center := Vector2(s.x * 0.17, s.y * 0.78)
+	draw_circle(center, 78.0, Color(0.025, 0.035, 0.045, 0.48))
+	draw_arc(center, 75.0, 0.0, TAU, 56, Color(0.85, 0.88, 0.92, 0.7), 3.0)
+	draw_circle(center + _stick_value * 54.0, 34.0, Color(0.86, 0.89, 0.94, 0.82))
+	draw_arc(center + _stick_value * 54.0, 32.0, 0.0, TAU, 40, Color.WHITE, 2.0)
+	_draw_pedal(Vector2(s.x * 0.89, s.y * 0.77), "ГАЗ", Color(0.72, 0.07, 0.055), _gas_id != -1)
+	_draw_pedal(Vector2(s.x * 0.68, s.y * 0.77), "ТОРМОЗ", Color(0.10, 0.23, 0.48), _brake_id != -1)
+	draw_rect(Rect2(s.x * 0.32, 12.0, s.x * 0.36, 54.0), Color(0.025, 0.035, 0.05, 0.82), true)
+	draw_rect(Rect2(s.x * 0.32, 12.0, s.x * 0.36, 54.0), Color(0.8, 0.85, 0.9, 0.7), false, 2.0)
+	draw_string(ThemeDB.fallback_font, Vector2(s.x * 0.355, 46.0), "КРАСКА  •  ВЫЙТИ", HORIZONTAL_ALIGNMENT_LEFT, s.x * 0.29, 17, Color.WHITE)
+
+func _draw_pedal(center: Vector2, label: String, color: Color, pressed: bool) -> void:
+	var fill := color.lightened(0.25) if pressed else color
+	draw_circle(center, 58.0, Color(0.015, 0.02, 0.03, 0.55))
+	draw_circle(center, 51.0, fill)
+	draw_arc(center, 50.0, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.78), 3.0)
+	draw_string(ThemeDB.fallback_font, center + Vector2(-43.0, 7.0), label, HORIZONTAL_ALIGNMENT_CENTER, 86.0, 17, Color.WHITE)

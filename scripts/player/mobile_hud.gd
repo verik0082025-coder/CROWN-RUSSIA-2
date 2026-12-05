@@ -5,6 +5,7 @@ signal sprint_changed(value: bool)
 signal camera_toggle_requested
 signal flight_toggle_requested
 signal flight_vertical_changed(value: float)
+signal camera_dragged(delta: Vector2)
 
 const STICK_RADIUS := 88.0
 const STICK_KNOB_RADIUS := 35.0
@@ -19,6 +20,7 @@ var _flight_id := -1
 var _up_id := -1
 var _down_id := -1
 var _flight_active := false
+var _look_id := -1
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -36,42 +38,61 @@ func _input(event: InputEvent) -> void:
 				_stick_id = event.index
 				_stick_origin = event.position
 				_set_stick(event.position)
+				accept_event()
 			elif _inside_sprint(event.position, size) and _sprint_id == -1:
 				_sprint_id = event.index
 				sprint_changed.emit(true)
+				accept_event()
 			elif _inside_camera_button(event.position, size):
 				camera_toggle_requested.emit()
+				accept_event()
 			elif _inside_flight_button(event.position, size) and _flight_id == -1:
 				_flight_id = event.index
 				flight_toggle_requested.emit()
+				accept_event()
 			elif _inside_up_button(event.position, size) and _up_id == -1:
 				_up_id = event.index
 				_update_flight_vertical()
+				accept_event()
 			elif _inside_down_button(event.position, size) and _down_id == -1:
 				_down_id = event.index
 				_update_flight_vertical()
-			accept_event()
+				accept_event()
+			elif event.position.x >= size.x * 0.38 and _look_id == -1:
+				_look_id = event.index
+				accept_event()
 		else:
 			if event.index == _stick_id:
 				_stick_id = -1
 				_stick_value = Vector2.ZERO
 				movement_changed.emit(Vector2.ZERO)
 				queue_redraw()
-			if event.index == _sprint_id:
+				accept_event()
+			elif event.index == _sprint_id:
 				_sprint_id = -1
 				sprint_changed.emit(false)
-			if event.index == _flight_id:
+				accept_event()
+			elif event.index == _flight_id:
 				_flight_id = -1
-			if event.index == _up_id:
+				accept_event()
+			elif event.index == _up_id:
 				_up_id = -1
 				_update_flight_vertical()
-			if event.index == _down_id:
+				accept_event()
+			elif event.index == _down_id:
 				_down_id = -1
 				_update_flight_vertical()
+				accept_event()
+			elif event.index == _look_id:
+				_look_id = -1
+				accept_event()
+	elif event is InputEventScreenDrag:
+		if event.index == _stick_id:
+			_set_stick(event.position)
 			accept_event()
-	elif event is InputEventScreenDrag and event.index == _stick_id:
-		_set_stick(event.position)
-		accept_event()
+		elif event.index == _look_id:
+			camera_dragged.emit(event.relative)
+			accept_event()
 
 func _set_stick(position: Vector2) -> void:
 	_stick_value = ((position - _stick_origin) / STICK_TRAVEL).limit_length(1.0)

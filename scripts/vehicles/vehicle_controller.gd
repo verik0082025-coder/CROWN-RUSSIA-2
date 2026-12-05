@@ -1,0 +1,129 @@
+extends CharacterBody3D
+class_name CrownVehicle
+
+@export var acceleration: float = 18.0
+@export var max_speed: float = 32.0
+@export var reverse_speed: float = 10.0
+@export var steering_speed: float = 1.65
+@export var drag: float = 8.0
+
+var throttle_input := 0.0
+var steering_input := 0.0
+var active := false
+var speed := 0.0
+var paint_color := Color(0.78, 0.04, 0.08)
+var visual_root: Node3D
+var follow_camera: Camera3D
+var wheels: Array[Node3D] = []
+
+func _ready() -> void:
+	_build_fallback_car()
+	_build_camera()
+	set_physics_process(true)
+
+func set_model(model: Node3D) -> void:
+	if model == null:
+		return
+	if visual_root != null:
+		visual_root.queue_free()
+	visual_root = Node3D.new()
+	visual_root.name = "VehicleVisual"
+	add_child(visual_root)
+	model.position = Vector3.ZERO
+	visual_root.add_child(model)
+
+func set_paint(color: Color) -> void:
+	paint_color = color
+	if visual_root == null:
+		return
+	for node in visual_root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_node := node as MeshInstance3D
+		if mesh_node != null and mesh_node.name.to_lower().contains("body"):
+			var material := StandardMaterial3D.new()
+			material.albedo_color = paint_color
+			material.metallic = 0.35
+			material.roughness = 0.32
+			mesh_node.material_override = material
+
+func set_controls(throttle: float, steering: float) -> void:
+	throttle_input = clampf(throttle, -1.0, 1.0)
+	steering_input = clampf(steering, -1.0, 1.0)
+
+func set_active(value: bool) -> void:
+	active = value
+	if follow_camera != null:
+		follow_camera.current = value
+
+func _physics_process(delta: float) -> void:
+	if not active:
+		return
+	var keyboard_throttle := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+	var keyboard_steering := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
+	var throttle := throttle_input if absf(throttle_input) > 0.01 else keyboard_throttle
+	var steering := steering_input if absf(steering_input) > 0.01 else keyboard_steering
+	if absf(throttle) > 0.01:
+		var limit := max_speed if throttle > 0.0 else reverse_speed
+		speed = move_toward(speed, throttle * limit, acceleration * delta)
+	else:
+		speed = move_toward(speed, 0.0, drag * delta)
+	if absf(speed) > 0.15:
+		rotate_y(-steering * steering_speed * delta * clampf(absf(speed) / 8.0, 0.25, 1.0) * signf(speed))
+	velocity = -global_transform.basis.z * speed
+	velocity.y -= ProjectSettings.get_setting("physics/3d/default_gravity") * delta
+	move_and_slide()
+	for wheel in wheels:
+		wheel.rotate_x(-speed * delta / 0.34)
+
+func _build_camera() -> void:
+	follow_camera = Camera3D.new()
+	follow_camera.name = "VehicleCamera"
+	follow_camera.position = Vector3(0.0, 3.2, 7.5)
+	follow_camera.rotation_degrees = Vector3(-14.0, 0.0, 0.0)
+	follow_camera.current = false
+	add_child(follow_camera)
+
+func _build_fallback_car() -> void:
+	visual_root = Node3D.new()
+	visual_root.name = "VehicleVisual"
+	add_child(visual_root)
+	var body_material := StandardMaterial3D.new()
+	body_material.albedo_color = paint_color
+	body_material.metallic = 0.35
+	body_material.roughness = 0.32
+	_add_box(visual_root, "CarBody", Vector3(2.0, 0.62, 4.1), Vector3(0.0, 0.95, 0.0), body_material)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.035, 0.075, 0.10, 0.82)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_add_box(visual_root, "Cabin", Vector3(1.58, 0.78, 1.85), Vector3(0.0, 1.58, -0.18), glass)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.025, 0.027, 0.03)
+	for x in [-0.98, 0.98]:
+		for z in [-1.35, 1.35]:
+			var wheel := MeshInstance3D.new()
+			wheel.name = "Wheel"
+			var mesh := CylinderMesh.new()
+			mesh.top_radius = 0.34
+			mesh.bottom_radius = 0.34
+			mesh.height = 0.22
+			wheel.mesh = mesh
+			wheel.material_override = dark
+			wheel.rotation_degrees.z = 90.0
+			wheel.position = Vector3(x, 0.48, z)
+			visual_root.add_child(wheel)
+			wheels.append(wheel)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.0, 1.1, 4.1)
+	collision.shape = shape
+	collision.position.y = 0.85
+	add_child(collision)
+
+func _add_box(parent: Node3D, node_name: String, size: Vector3, at: Vector3, material: Material) -> void:
+	var mesh_node := MeshInstance3D.new()
+	mesh_node.name = node_name
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh_node.mesh = mesh
+	mesh_node.material_override = material
+	mesh_node.position = at
+	parent.add_child(mesh_node)

@@ -1,0 +1,27 @@
+{
+  "id": "example_sedan",
+  "name": "Example Sedan",
+  "version": "1.0.0",
+  "author": "CROWN RUSSIA 2",
+  "description": "Example data-only vehicle mod. Add a GLB model beside this file.",
+  "type": "content",
+  "vehicles": [{
+    "id": "example_sedan",
+    "display_name": "Example Sedan",
+    "category": "sedan",
+    "model": "vehicle.glb",
+    "defaults": {
+      "paint_color": "#b82028",
+      "wheel_style": "sport",
+      "window_tint": 0.35,
+      "engine_stage": 0,
+      "suspension_height": 0.0,
+      "turbo_enabled": false
+    },
+    "performance": {
+      "max_speed_kmh": 220,
+      "acceleration": 6.5,
+      "handling": 0.7
+    }
+  }]
+}

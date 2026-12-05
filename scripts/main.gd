@@ -22,6 +22,10 @@ var builder_active := false
 var placed_objects: Array[Node3D] = []
 var builder_kind := "road"
 
+func _process(_delta: float) -> void:
+	if is_instance_valid(vehicle_hud) and vehicle_hud.visible and is_instance_valid(demo_vehicle):
+		vehicle_hud.set_speedometer(demo_vehicle.speed)
+
 func _ready() -> void:
 	_build_environment()
 	_build_city()

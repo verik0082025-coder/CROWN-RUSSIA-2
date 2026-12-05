@@ -33,3 +33,17 @@ Each mod has a unique `id`, version and optional `vehicles` array. Every vehicle
 `PluginRegistry` provides named hooks for trusted GDScript extensions. Automatic plugin installation/loading and a permissions UI are not implemented yet.
 
 Content mods are data-only. Never install executable scripts from untrusted sources. Only use models, textures and other assets that you created or have permission to use.
+
+
+## BMW M5 CS (F90) built-in vehicle
+
+Place the downloaded model at:
+
+`mods/vehicles/bmw_m5_cs_f90.glb`
+
+The game checks this path first and uses the existing vehicle controller, mobile controls, follow camera and collision body. If the file is absent, the procedural placeholder remains available.
+
+Model credit required by its CC BY 4.0 license:
+
+"This work is based on \"BMW M5 CS (F90)\" (https://sketchfab.com/3d-models/bmw-m5-cs-f90-8f74fb3420e24213aaeea33dc99450a3) by fvrenbld (https://sketchfab.com/890244234) licensed under CC-BY-4.0."
+

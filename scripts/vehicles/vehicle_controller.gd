@@ -15,11 +15,22 @@ var paint_color := Color(0.78, 0.04, 0.08)
 var visual_root: Node3D
 var follow_camera: Camera3D
 var wheels: Array[Node3D] = []
+var body_collision: CollisionShape3D
 
 func _ready() -> void:
+	_ensure_body_collision()
 	_build_fallback_car()
 	_build_camera()
 	set_physics_process(true)
+
+func _ensure_body_collision() -> void:
+	body_collision = CollisionShape3D.new()
+	body_collision.name = "VehicleCollision"
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.15, 1.35, 4.65)
+	body_collision.shape = shape
+	body_collision.position = Vector3(0.0, 0.72, 0.0)
+	add_child(body_collision)
 
 func set_model(model: Node3D) -> void:
 	if model == null:
@@ -31,17 +42,15 @@ func set_model(model: Node3D) -> void:
 	visual_root.name = "VehicleVisual"
 	add_child(visual_root)
 
-	# The supplied BMW model is authored with its length along X and in a
-	# larger-than-game scale. Rotate it to face the vehicle's -Z forward axis.
+	# Imported BMW geometry is rotated to face the vehicle's -Z forward axis.
 	model.rotation = Vector3(0.0, PI * 0.5, 0.0)
 	model.scale = Vector3.ONE * 0.25
 	visual_root.add_child(model)
 
-	# Recenter imported geometry on the vehicle origin and place its wheels
-	# close to the ground. Keep the existing 2 x 1.1 x 4.1 m collision body.
+	# Recenter the imported mesh and put its lowest point just above the road.
 	var bounds := _get_model_bounds(model, visual_root)
 	if bounds.size.length() > 0.01:
-		model.position -= Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)
+		model.position -= Vector3(bounds.get_center().x, bounds.position.y - 0.08, bounds.get_center().z)
 
 func _get_model_bounds(root: Node, relative_to: Node3D) -> AABB:
 	var combined := AABB()
@@ -84,6 +93,8 @@ func set_active(value: bool) -> void:
 	active = value
 	if follow_camera != null:
 		follow_camera.current = value
+	if not value:
+		set_controls(0.0, 0.0)
 
 func _physics_process(delta: float) -> void:
 	if not active:
@@ -103,7 +114,8 @@ func _physics_process(delta: float) -> void:
 	velocity.y -= ProjectSettings.get_setting("physics/3d/default_gravity") * delta
 	move_and_slide()
 	for wheel in wheels:
-		wheel.rotate_x(-speed * delta / 0.34)
+		if is_instance_valid(wheel):
+			wheel.rotate_x(-speed * delta / 0.34)
 
 func _build_camera() -> void:
 	follow_camera = Camera3D.new()
@@ -142,12 +154,6 @@ func _build_fallback_car() -> void:
 			wheel.position = Vector3(x, 0.48, z)
 			visual_root.add_child(wheel)
 			wheels.append(wheel)
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.0, 1.1, 4.1)
-	collision.shape = shape
-	collision.position.y = 0.85
-	add_child(collision)
 
 func _add_box(parent: Node3D, node_name: String, size: Vector3, at: Vector3, material: Material) -> void:
 	var mesh_node := MeshInstance3D.new()

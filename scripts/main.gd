@@ -23,7 +23,7 @@ func _ready() -> void:
 func _spawn_demo_vehicle() -> void:
 	demo_vehicle = VEHICLE_SCRIPT.new()
 	demo_vehicle.name = "CrownDemoVehicle"
-	demo_vehicle.position = Vector3(7.0, 0.8, 8.0)
+	demo_vehicle.position = Vector3(7.0, 0.35, 8.0)
 	add_child(demo_vehicle)
 	# Prefer the bundled BMW M5 CS model; fall back to an installed vehicle mod.
 	var bmw_path := "res://mods/vehicles/bmw_m5_cs_f90.glb"
@@ -241,8 +241,8 @@ func _create_graphics_menu() -> void:
 	open_button.text = "ГРАФИКА"
 	open_button.anchor_left = 1.0
 	open_button.anchor_right = 1.0
-	open_button.offset_left = -132.0
-	open_button.offset_right = -16.0
+	open_button.offset_left = -300.0
+	open_button.offset_right = -184.0
 	open_button.offset_top = 16.0
 	open_button.offset_bottom = 58.0
 	layer.add_child(open_button)

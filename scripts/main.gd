@@ -132,7 +132,7 @@ func _build_city() -> void:
 	ocean_material.roughness = 0.22
 	ocean_material.uv1_scale = Vector3(24.0, 24.0, 1.0)
 	ocean.material_override = ocean_material
-	ocean.position.y = -0.43
+	ocean.position.y = -0.46
 	add_child(ocean)
 	# A connected street grid: intersections every 36 metres.
 	for road_index in range(-3, 4):
@@ -271,11 +271,9 @@ func _apply_graphics_preset(index: int) -> void:
 	sun_light.directional_shadow_max_distance = [45.0, 90.0, 150.0, 220.0][index]
 	world_environment.environment.ambient_light_energy = [0.55, 0.8, 1.0, 1.2][index]
 	graphics_far_distance = [180.0, 350.0, 550.0, 800.0][index]
-	for node in get_tree().get_nodes_in_group("crown_cameras"):
+	for node in get_tree().root.find_children("*", "Camera3D", true, false):
 		if node is Camera3D:
 			node.far = graphics_far_distance
-	if demo_vehicle != null and demo_vehicle.follow_camera != null:
-		demo_vehicle.follow_camera.far = graphics_far_distance
 
 func _add_tree(at: Vector3) -> void:
 	var trunk := _make_cylinder(0.35, 3.0, Color(0.28, 0.18, 0.12))

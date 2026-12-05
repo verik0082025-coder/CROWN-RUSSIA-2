@@ -98,6 +98,172 @@ func _on_vehicle_paint(color: Color) -> void:
 	if demo_vehicle != null:
 		demo_vehicle.set_paint(color)
 
+
+func _create_tablet() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var open := Button.new()
+	open.text = "ПЛАНШЕТ"
+	open.anchor_left = 1.0
+	open.anchor_right = 1.0
+	open.offset_left = -170.0
+	open.offset_right = -16.0
+	open.offset_top = 185.0
+	open.offset_bottom = 235.0
+	layer.add_child(open)
+	tablet_panel = PanelContainer.new()
+	tablet_panel.anchor_left = 0.5
+	tablet_panel.anchor_right = 0.5
+	tablet_panel.anchor_top = 0.5
+	tablet_panel.anchor_bottom = 0.5
+	tablet_panel.offset_left = -230.0
+	tablet_panel.offset_right = 230.0
+	tablet_panel.offset_top = -190.0
+	tablet_panel.offset_bottom = 190.0
+	tablet_panel.visible = false
+	layer.add_child(tablet_panel)
+	open.pressed.connect(func(): tablet_panel.visible = not tablet_panel.visible)
+	_build_tablet_home()
+
+func _clear_tablet() -> VBoxContainer:
+	for child in tablet_panel.get_children():
+		child.queue_free()
+	var box := VBoxContainer.new()
+	tablet_panel.add_child(box)
+	return box
+
+func _build_tablet_home() -> void:
+	var box := _clear_tablet()
+	var title := Label.new()
+	title.text = "CROWN OS  •  ПЛАНШЕТ"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	box.add_child(title)
+	balance_label = Label.new()
+	balance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(balance_label)
+	_add_tablet_button(box, "АВТОПАРК • BMW M5 CS", _tablet_spawn_bmw)
+	_add_tablet_button(box, "БИЗНЕСЫ", _open_businesses)
+	_add_tablet_button(box, "ПРОФИЛЬ", _open_profile)
+	_add_tablet_button(box, "ЗАКРЫТЬ", func(): tablet_panel.visible = false)
+	_update_balance_ui()
+
+func _add_tablet_button(parent: VBoxContainer, caption: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(0.0, 48.0)
+	button.add_theme_font_size_override("font_size", 18)
+	button.pressed.connect(action)
+	parent.add_child(button)
+
+func _tablet_spawn_bmw() -> void:
+	tablet_panel.visible = false
+	_spawn_demo_vehicle()
+
+func _open_businesses() -> void:
+	var box := _clear_tablet()
+	var title := Label.new()
+	title.text = "БИЗНЕСЫ ГОРОДА"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	_add_business_button(box, "АЗС", 80000, 1200)
+	_add_business_button(box, "МАГАЗИН", 120000, 1800)
+	_add_business_button(box, "АВТОМОЙКА", 160000, 2600)
+	_add_tablet_button(box, "НАЗАД", _build_tablet_home)
+
+func _add_business_button(parent: VBoxContainer, name: String, price: int, income: int) -> void:
+	var button := Button.new()
+	var owned := bool(owned_businesses.get(name, false))
+	button.text = name + (" • КУПЛЕНО" if owned else " • КУПИТЬ за $%d (+$%d/мин)" % [price, income])
+	button.disabled = owned
+	button.custom_minimum_size = Vector2(0.0, 50.0)
+	button.pressed.connect(func(): _buy_business(name, price))
+	parent.add_child(button)
+
+func _buy_business(name: String, price: int) -> void:
+	if player_balance < price:
+		return
+	player_balance -= price
+	owned_businesses[name] = true
+	_save_player_data()
+	_open_businesses()
+	_update_balance_ui()
+
+func _open_profile() -> void:
+	var box := _clear_tablet()
+	var label := Label.new()
+	label.text = "ПАСПОРТ CROWN\nУровень: 1\nРепутация: 0\nБаланс: $%d" % player_balance
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 22)
+	box.add_child(label)
+	_add_tablet_button(box, "НАЗАД", _build_tablet_home)
+
+func _start_business_income() -> void:
+	business_income_timer = Timer.new()
+	business_income_timer.wait_time = 60.0
+	business_income_timer.autostart = true
+	business_income_timer.timeout.connect(_collect_business_income)
+	add_child(business_income_timer)
+
+func _collect_business_income() -> void:
+	var income := 0
+	if owned_businesses.get("АЗС", false):
+		income += 1200
+	if owned_businesses.get("МАГАЗИН", false):
+		income += 1800
+	if owned_businesses.get("АВТОМОЙКА", false):
+		income += 2600
+	if income > 0:
+		player_balance += income
+		_save_player_data()
+		_update_balance_ui()
+
+func _update_balance_ui() -> void:
+	if is_instance_valid(balance_label):
+		balance_label.text = "БАЛАНС: $%d" % player_balance
+
+func _save_player_data() -> void:
+	var save := ConfigFile.new()
+	save.set_value("player", "balance", player_balance)
+	save.set_value("player", "businesses", owned_businesses)
+	save.save("user://crown_save.cfg")
+
+func _load_player_data() -> void:
+	var save := ConfigFile.new()
+	if save.load("user://crown_save.cfg") == OK:
+		player_balance = int(save.get_value("player", "balance", player_balance))
+		owned_businesses = save.get_value("player", "businesses", {})
+
+func _create_river(player: CharacterBody3D) -> void:
+	_add_box("RiverBed", Vector3(20.0, 0.35, 230.0), Vector3(105.0, -0.22, 0.0), Color(0.10, 0.18, 0.19), false)
+	var water := MeshInstance3D.new()
+	water.name = "RiverWater"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(19.0, 228.0)
+	water.mesh = plane
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.025, 0.30, 0.42, 0.84)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.metallic = 0.32
+	material.roughness = 0.18
+	water.material_override = material
+	water.position = Vector3(105.0, 0.12, 0.0)
+	add_child(water)
+	var river := Area3D.new()
+	river.position = Vector3(105.0, 0.0, 0.0)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(19.0, 3.0, 228.0)
+	collision.shape = shape
+	river.add_child(collision)
+	add_child(river)
+	river.body_entered.connect(func(body: Node3D):
+		if body == player:
+			player.set_swimming(true))
+	river.body_exited.connect(func(body: Node3D):
+		if body == player:
+			player.set_swimming(false))
+
 func _build_environment() -> void:
 	world_environment = WorldEnvironment.new()
 	var environment := Environment.new()

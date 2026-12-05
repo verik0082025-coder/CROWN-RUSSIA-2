@@ -1,0 +1,27 @@
+{
+  "id": "my_vehicle_pack",
+  "name": "My Vehicle Pack",
+  "version": "1.0.0",
+  "author": "Your name",
+  "description": "Describe your mod here.",
+  "type": "content",
+  "vehicles": [{
+    "id": "my_car",
+    "display_name": "My Car",
+    "category": "sport",
+    "model": "my_car.glb",
+    "defaults": {
+      "paint_color": "#ffffff",
+      "wheel_style": "default",
+      "window_tint": 0.2,
+      "engine_stage": 0,
+      "suspension_height": 0.0,
+      "turbo_enabled": false
+    },
+    "performance": {
+      "max_speed_kmh": 250,
+      "acceleration": 7.0,
+      "handling": 0.75
+    }
+  }]
+}

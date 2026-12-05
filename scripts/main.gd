@@ -18,6 +18,9 @@ var player_balance := 250000
 var owned_businesses: Dictionary = {}
 var business_income_timer: Timer
 var enter_vehicle_button: Button
+var builder_active := false
+var placed_objects: Array[Node3D] = []
+var builder_kind := "road"
 
 func _ready() -> void:
 	_build_environment()
@@ -64,6 +67,8 @@ func _spawn_demo_vehicle() -> void:
 	vehicle_hud.controls_changed.connect(_on_vehicle_controls)
 	vehicle_hud.exit_requested.connect(_exit_vehicle)
 	vehicle_hud.paint_requested.connect(_on_vehicle_paint)
+	vehicle_hud.camera_toggle_requested.connect(_toggle_vehicle_camera)
+	vehicle_hud.camera_dragged.connect(_drag_vehicle_camera)
 	var enter_button := Button.new()
 	enter_vehicle_button = enter_button
 	enter_button.text = "СЕСТЬ В АВТО"
@@ -129,6 +134,94 @@ func _on_vehicle_paint(color: Color) -> void:
 	if demo_vehicle != null:
 		demo_vehicle.set_paint(color)
 
+func _toggle_vehicle_camera() -> void:
+	if demo_vehicle != null:
+		demo_vehicle.toggle_camera()
+
+func _drag_vehicle_camera(delta: Vector2) -> void:
+	if demo_vehicle != null:
+		demo_vehicle.drag_camera(delta)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not builder_active:
+		return
+	var screen_position := Vector2.ZERO
+	var pressed := false
+	if event is InputEventScreenTouch and event.pressed:
+		screen_position = event.position
+		pressed = true
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		screen_position = event.position
+		pressed = true
+	if pressed and screen_position.y > 130.0:
+		_place_builder_object(screen_position)
+		get_viewport().set_input_as_handled()
+
+func _open_builder() -> void:
+	builder_active = true
+	var box := _clear_tablet()
+	var title := Label.new()
+	title.text = "РЕЖИМ СТРОИТЕЛЬСТВА"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 22)
+	box.add_child(title)
+	_add_tablet_button(box, "ДОРОГА", func(): builder_kind = "road")
+	_add_tablet_button(box, "ДОМ", func(): builder_kind = "house")
+	_add_tablet_button(box, "УДАЛИТЬ ПОСЛЕДНЕЕ", _remove_last_built)
+	_add_tablet_button(box, "ВЫЙТИ ИЗ СТРОЙКИ", func():
+		builder_active = false
+		_build_tablet_home()
+	)
+	var hint := Label.new()
+	hint.text = "Выбери объект и нажми на свободное место карты"
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(hint)
+
+func _place_builder_object(screen_position: Vector2) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var origin := camera.project_ray_origin(screen_position)
+	var direction := camera.project_ray_normal(screen_position)
+	if absf(direction.y) < 0.001:
+		return
+	var distance := -origin.y / direction.y
+	if distance < 0.0 or distance > 250.0:
+		return
+	var hit := origin + direction * distance
+	var snapped := Vector3(round(hit.x / 2.0) * 2.0, 0.0, round(hit.z / 2.0) * 2.0)
+	var item := StaticBody3D.new()
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	var material := StandardMaterial3D.new()
+	if builder_kind == "road":
+		mesh.size = Vector3(12.0, 0.14, 12.0)
+		material.albedo_color = Color(0.075, 0.082, 0.09)
+		item.name = "PlayerBuiltRoad"
+		item.position = snapped + Vector3(0.0, 0.08, 0.0)
+	else:
+		mesh.size = Vector3(8.0, 8.0, 8.0)
+		material.albedo_color = Color(0.58, 0.52, 0.43)
+		item.name = "PlayerBuiltHouse"
+		item.position = snapped + Vector3(0.0, 4.0, 0.0)
+	mesh_instance.mesh = mesh
+	mesh_instance.material_override = material
+	item.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = mesh.size
+	collision.shape = shape
+	item.add_child(collision)
+	add_child(item)
+	placed_objects.append(item)
+
+func _remove_last_built() -> void:
+	if placed_objects.is_empty():
+		return
+	var item: Node3D = placed_objects.pop_back()
+	if is_instance_valid(item):
+		item.queue_free()
+
 
 func _create_tablet() -> void:
 	var layer := CanvasLayer.new()
@@ -193,6 +286,7 @@ func _build_tablet_home() -> void:
 	box.add_child(balance_label)
 	_add_tablet_button(box, "АВТОПАРК • BMW M5 CS", _tablet_spawn_bmw)
 	_add_tablet_button(box, "БИЗНЕСЫ", _open_businesses)
+	_add_tablet_button(box, "СТРОИТЕЛЬСТВО", _open_builder)
 	_add_tablet_button(box, "ПРОФИЛЬ", _open_profile)
 	_add_tablet_button(box, "ЗАКРЫТЬ", func(): tablet_panel.visible = false)
 	_update_balance_ui()

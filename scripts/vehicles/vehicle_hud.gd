@@ -6,12 +6,14 @@ signal exit_requested
 signal paint_requested(color: Color)
 signal camera_toggle_requested
 signal camera_dragged(delta: Vector2)
+signal handbrake_changed(pressed: bool)
 
 var _stick_id := -1
 var _stick_value := Vector2.ZERO
 var _gas_id := -1
 var _brake_id := -1
 var _look_id := -1
+var _handbrake_id := -1
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -34,6 +36,10 @@ func _input(event: InputEvent) -> void:
 				_brake_id = event.index
 				_emit_controls()
 				get_viewport().set_input_as_handled()
+			elif _inside_handbrake(event.position, s) and _handbrake_id == -1:
+				_handbrake_id = event.index
+				handbrake_changed.emit(true)
+				get_viewport().set_input_as_handled()
 			elif _inside_exit(event.position, s):
 				exit_requested.emit()
 				get_viewport().set_input_as_handled()
@@ -49,6 +55,10 @@ func _input(event: InputEvent) -> void:
 				_look_id = event.index
 				get_viewport().set_input_as_handled()
 		else:
+			if event.index == _handbrake_id:
+				_handbrake_id = -1
+				handbrake_changed.emit(false)
+				get_viewport().set_input_as_handled()
 			if event.index == _look_id:
 				_look_id = -1
 				get_viewport().set_input_as_handled()
@@ -89,6 +99,9 @@ func _inside_paint(p: Vector2, s: Vector2) -> bool:
 func _inside_camera_button(p: Vector2, s: Vector2) -> bool:
 	return Rect2(s.x * 0.72, 76.0, s.x * 0.26, 54.0).has_point(p)
 
+func _inside_handbrake(p: Vector2, s: Vector2) -> bool:
+	return p.distance_to(Vector2(s.x * 0.68, s.y * 0.59)) < 43.0
+
 func _update_stick(p: Vector2, s: Vector2) -> void:
 	var center := Vector2(s.x * 0.17, s.y * 0.78)
 	_stick_value = ((p - center) / 74.0).limit_length(1.0)
@@ -108,6 +121,7 @@ func _draw() -> void:
 	draw_arc(center + _stick_value * 54.0, 32.0, 0.0, TAU, 40, Color.WHITE, 2.0)
 	_draw_pedal(Vector2(s.x * 0.89, s.y * 0.77), "ГАЗ", Color(0.72, 0.07, 0.055), _gas_id != -1)
 	_draw_pedal(Vector2(s.x * 0.68, s.y * 0.77), "ТОРМОЗ", Color(0.10, 0.23, 0.48), _brake_id != -1)
+	_draw_pedal(Vector2(s.x * 0.68, s.y * 0.59), "РУЧНИК", Color(0.45, 0.28, 0.06), _handbrake_id != -1)
 	draw_rect(Rect2(s.x * 0.32, 12.0, s.x * 0.36, 54.0), Color(0.025, 0.035, 0.05, 0.82), true)
 	draw_rect(Rect2(s.x * 0.32, 12.0, s.x * 0.36, 54.0), Color(0.8, 0.85, 0.9, 0.7), false, 2.0)
 	draw_string(ThemeDB.fallback_font, Vector2(s.x * 0.335, 46.0), "ЦВЕТ: КРАСНЫЙ / СИНИЙ / ЧЁРНЫЙ", HORIZONTAL_ALIGNMENT_LEFT, s.x * 0.33, 14, Color.WHITE)

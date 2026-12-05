@@ -117,10 +117,12 @@ func toggle_camera() -> void:
 	_update_camera_transform()
 
 func drag_camera(delta: Vector2) -> void:
-	if first_person_camera:
-		return
 	camera_yaw -= delta.x * 0.006
-	camera_pitch = clampf(camera_pitch - delta.y * 0.004, -0.55, 0.18)
+	if first_person_camera:
+		camera_yaw = clampf(camera_yaw, -1.05, 1.05)
+		camera_pitch = clampf(camera_pitch - delta.y * 0.004, -0.28, 0.24)
+	else:
+		camera_pitch = clampf(camera_pitch - delta.y * 0.004, -0.55, 0.18)
 	_update_camera_transform()
 
 func _update_camera_transform() -> void:

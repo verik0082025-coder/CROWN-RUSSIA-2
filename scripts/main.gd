@@ -53,7 +53,10 @@ func _spawn_demo_vehicle() -> void:
 			if model != null:
 				demo_vehicle.set_model(model)
 	vehicle_hud = VEHICLE_HUD_SCRIPT.new()
-	add_child(vehicle_hud)
+	var vehicle_layer := CanvasLayer.new()
+	vehicle_layer.name = "VehicleControlsLayer"
+	add_child(vehicle_layer)
+	vehicle_layer.add_child(vehicle_hud)
 	vehicle_hud.visible = false
 	vehicle_hud.set_process_input(false)
 	vehicle_hud.controls_changed.connect(_on_vehicle_controls)

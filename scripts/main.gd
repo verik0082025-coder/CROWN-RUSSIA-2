@@ -205,7 +205,10 @@ func _open_businesses() -> void:
 func _add_business_button(parent: VBoxContainer, name: String, price: int, income: int) -> void:
 	var button := Button.new()
 	var owned := bool(owned_businesses.get(name, false))
-	button.text = name + (" • КУПЛЕНО" if owned else " • КУПИТЬ за $%d (+$%d/мин)" % [price, income])
+	if owned:
+		button.text = name + " • КУПЛЕНО"
+	else:
+		button.text = "%s • КУПИТЬ за $%d (+$%d/мин)" % [name, price, income]
 	button.disabled = owned
 	button.custom_minimum_size = Vector2(0.0, 50.0)
 	button.pressed.connect(func(): _buy_business(name, price))

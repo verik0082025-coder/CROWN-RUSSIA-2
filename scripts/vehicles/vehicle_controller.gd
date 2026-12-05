@@ -1,11 +1,11 @@
 extends CharacterBody3D
 class_name CrownVehicle
 
-@export var acceleration: float = 18.0
-@export var max_speed: float = 32.0
-@export var reverse_speed: float = 10.0
-@export var steering_speed: float = 1.65
-@export var drag: float = 8.0
+@export var acceleration: float = 24.0
+@export var max_speed: float = 38.0
+@export var reverse_speed: float = 13.0
+@export var steering_speed: float = 1.95
+@export var drag: float = 5.0
 
 var throttle_input := 0.0
 var steering_input := 0.0
@@ -27,9 +27,9 @@ func _ensure_body_collision() -> void:
 	body_collision = CollisionShape3D.new()
 	body_collision.name = "VehicleCollision"
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.15, 1.35, 4.65)
+	shape.size = Vector3(2.05, 1.0, 4.55)
 	body_collision.shape = shape
-	body_collision.position = Vector3(0.0, 0.72, 0.0)
+	body_collision.position = Vector3(0.0, 0.58, 0.0)
 	add_child(body_collision)
 
 func set_model(model: Node3D) -> void:

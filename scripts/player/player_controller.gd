@@ -75,7 +75,8 @@ func set_swimming(value: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if swimming:
 		velocity.y = move_toward(velocity.y, 0.6, delta * 2.0)
-		var swim_input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		var swim_keyboard := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		var swim_input := mobile_move if mobile_move.length() > 0.05 else swim_keyboard
 		var swim_dir := (transform.basis * Vector3(swim_input.x, 0.0, swim_input.y)).normalized()
 		velocity.x = swim_dir.x * 2.7
 		velocity.z = swim_dir.z * 2.7

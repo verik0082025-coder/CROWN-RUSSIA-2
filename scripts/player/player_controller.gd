@@ -56,7 +56,7 @@ func _input(event: InputEvent) -> void:
 			if event.index == _touch_look_id:
 				_touch_look_id = -1
 	elif event is InputEventScreenDrag and event.index == _touch_look_id:
-		var delta := event.position - _last_touch
+		var delta: Vector2 = event.position - _last_touch
 		_last_touch = event.position
 		_rotate_camera(delta.x, delta.y, touch_sensitivity)
 

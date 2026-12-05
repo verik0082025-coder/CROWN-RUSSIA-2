@@ -16,7 +16,7 @@ class MainActivity : Activity() {
             or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
         val root = FrameLayout(this)
-        val world = WorldView()
+        val world = WorldView(this)
         root.addView(world)
         val title = TextView(this).apply {
             text = "CROWN RUSSIA 2   •   MOBILE TEST 0.1"

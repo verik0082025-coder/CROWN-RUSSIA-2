@@ -65,7 +65,7 @@ func _inside_brake(p: Vector2, s: Vector2) -> bool:
 	return p.x > s.x * 0.55 and p.x <= s.x * 0.78 and p.y > s.y * 0.48
 
 func _inside_exit(p: Vector2, s: Vector2) -> bool:
-	return Rect2(s.x * 0.43, 12.0, s.x * 0.14, 54.0).has_point(p)
+	return Rect2(s.x * 0.72, 12.0, s.x * 0.26, 54.0).has_point(p)
 
 func _inside_paint(p: Vector2, s: Vector2) -> bool:
 	return Rect2(s.x * 0.32, 12.0, s.x * 0.36, 54.0).has_point(p)
@@ -91,7 +91,10 @@ func _draw() -> void:
 	_draw_pedal(Vector2(s.x * 0.68, s.y * 0.77), "ТОРМОЗ", Color(0.10, 0.23, 0.48), _brake_id != -1)
 	draw_rect(Rect2(s.x * 0.32, 12.0, s.x * 0.36, 54.0), Color(0.025, 0.035, 0.05, 0.82), true)
 	draw_rect(Rect2(s.x * 0.32, 12.0, s.x * 0.36, 54.0), Color(0.8, 0.85, 0.9, 0.7), false, 2.0)
-	draw_string(ThemeDB.fallback_font, Vector2(s.x * 0.355, 46.0), "КРАСКА  •  ВЫЙТИ", HORIZONTAL_ALIGNMENT_LEFT, s.x * 0.29, 17, Color.WHITE)
+	draw_string(ThemeDB.fallback_font, Vector2(s.x * 0.335, 46.0), "ЦВЕТ: КРАСНЫЙ / СИНИЙ / ЧЁРНЫЙ", HORIZONTAL_ALIGNMENT_LEFT, s.x * 0.33, 14, Color.WHITE)
+	draw_rect(Rect2(s.x * 0.72, 12.0, s.x * 0.26, 54.0), Color(0.65, 0.06, 0.06, 0.86), true)
+	draw_rect(Rect2(s.x * 0.72, 12.0, s.x * 0.26, 54.0), Color(1.0, 0.75, 0.75, 0.7), false, 2.0)
+	draw_string(ThemeDB.fallback_font, Vector2(s.x * 0.77, 46.0), "ВЫЙТИ ИЗ АВТО", HORIZONTAL_ALIGNMENT_CENTER, s.x * 0.16, 16, Color.WHITE)
 
 func _draw_pedal(center: Vector2, label: String, color: Color, pressed: bool) -> void:
 	var fill := color.lightened(0.25) if pressed else color

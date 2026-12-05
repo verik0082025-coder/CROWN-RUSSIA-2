@@ -119,12 +119,12 @@ func _create_tablet() -> void:
 	add_child(layer)
 	var open := Button.new()
 	open.text = "ПЛАНШЕТ"
-	open.anchor_left = 1.0
-	open.anchor_right = 1.0
-	open.offset_left = -170.0
-	open.offset_right = -16.0
-	open.offset_top = 185.0
-	open.offset_bottom = 235.0
+	open.anchor_left = 0.0
+	open.anchor_right = 0.0
+	open.offset_left = 150.0
+	open.offset_right = 310.0
+	open.offset_top = 18.0
+	open.offset_bottom = 68.0
 	layer.add_child(open)
 	tablet_panel = PanelContainer.new()
 	tablet_panel.anchor_left = 0.5
@@ -137,8 +137,16 @@ func _create_tablet() -> void:
 	tablet_panel.offset_bottom = 190.0
 	tablet_panel.visible = false
 	layer.add_child(tablet_panel)
-	open.pressed.connect(func(): tablet_panel.visible = not tablet_panel.visible)
+	open.pressed.connect(_toggle_tablet)
 	_build_tablet_home()
+
+func _toggle_tablet() -> void:
+	tablet_panel.visible = not tablet_panel.visible
+	if is_instance_valid(player_ref):
+		var hud := player_ref.find_child("MobileHUD", true, false)
+		if hud is Control:
+			hud.set_process_input(not tablet_panel.visible)
+			hud.visible = not tablet_panel.visible
 
 func _clear_tablet() -> VBoxContainer:
 	for child in tablet_panel.get_children():
@@ -274,10 +282,10 @@ func _create_river(player: CharacterBody3D) -> void:
 	add_child(river)
 	river.body_entered.connect(func(body: Node3D):
 		if body == player:
-			player.set_swimming(true))
+			player.call("set_swimming", true))
 	river.body_exited.connect(func(body: Node3D):
 		if body == player:
-			player.set_swimming(false))
+			player.call("set_swimming", false))
 
 func _build_environment() -> void:
 	world_environment = WorldEnvironment.new()

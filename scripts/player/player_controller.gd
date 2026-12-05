@@ -54,7 +54,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			var size := get_viewport().get_visible_rect().size
-			var in_camera_area := event.position.x > size.x * 0.43 and event.position.y > 105.0 and event.position.y < size.y - 205.0
+			var in_camera_area: bool = event.position.x > size.x * 0.43 and event.position.y > 105.0 and event.position.y < size.y - 205.0
 			if in_camera_area and _touch_look_id == -1:
 				_touch_look_id = event.index
 				_last_touch = event.position

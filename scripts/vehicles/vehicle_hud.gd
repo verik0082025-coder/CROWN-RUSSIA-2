@@ -14,6 +14,11 @@ var _gas_id := -1
 var _brake_id := -1
 var _look_id := -1
 var _handbrake_id := -1
+var current_speed := 0.0
+
+func set_speedometer(value: float) -> void:
+	current_speed = absf(value) * 3.6
+	queue_redraw()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -114,6 +119,7 @@ func _emit_controls() -> void:
 
 func _draw() -> void:
 	var s := get_viewport_rect().size
+	draw_string(ThemeDB.fallback_font, Vector2(s.x * 0.43, 104.0), "%03d KM/H" % int(current_speed), HORIZONTAL_ALIGNMENT_CENTER, s.x * 0.14, 25, Color(0.95, 0.96, 1.0))
 	var center := Vector2(s.x * 0.17, s.y * 0.78)
 	draw_circle(center, 78.0, Color(0.025, 0.035, 0.045, 0.48))
 	draw_arc(center, 75.0, 0.0, TAU, 56, Color(0.85, 0.88, 0.92, 0.7), 3.0)

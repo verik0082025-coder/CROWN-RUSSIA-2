@@ -65,3 +65,6 @@ func get_mod_list() -> Array[Dictionary]:
 	for mod_id in loaded_mods:
 		result.append(loaded_mods[mod_id].duplicate(true))
 	return result
+
+func load_vehicle_model(vehicle: Dictionary) -> Node3D:
+	return ModAssetLoader.load_vehicle_model(vehicle)

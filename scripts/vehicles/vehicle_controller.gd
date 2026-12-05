@@ -103,9 +103,13 @@ func _physics_process(delta: float) -> void:
 	var keyboard_steering := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
 	var throttle := throttle_input if absf(throttle_input) > 0.01 else keyboard_throttle
 	var steering := steering_input if absf(steering_input) > 0.01 else keyboard_steering
-	if absf(throttle) > 0.01:
-		var limit := max_speed if throttle > 0.0 else reverse_speed
-		speed = move_toward(speed, throttle * limit, acceleration * delta)
+	if throttle > 0.01:
+		speed = move_toward(speed, max_speed, acceleration * delta)
+	elif throttle < -0.01:
+		if speed > 0.5:
+			speed = move_toward(speed, 0.0, acceleration * 2.4 * delta)
+		else:
+			speed = move_toward(speed, -reverse_speed, acceleration * delta)
 	else:
 		speed = move_toward(speed, 0.0, drag * delta)
 	if absf(speed) > 0.15:

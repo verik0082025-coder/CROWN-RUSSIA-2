@@ -13,6 +13,9 @@ var camera_pivot: Node3D
 var camera: Camera3D
 var mobile_move := Vector2.ZERO
 var mobile_sprint := false
+var mobile_flight_vertical := 0.0
+var flight_active := false
+var mobile_hud: Control
 var first_person := false
 var body_mesh: Node3D
 var _touch_look_id := -1
@@ -37,9 +40,12 @@ func _create_mobile_hud() -> void:
 	var hud := MOBILE_HUD.new()
 	hud.name = "MobileHUD"
 	layer.add_child(hud)
+	mobile_hud = hud
 	hud.movement_changed.connect(func(value: Vector2): mobile_move = value)
 	hud.sprint_changed.connect(func(value: bool): mobile_sprint = value)
 	hud.camera_toggle_requested.connect(_toggle_camera)
+	hud.flight_toggle_requested.connect(_toggle_flight)
+	hud.flight_vertical_changed.connect(func(value: float): mobile_flight_vertical = value)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -49,21 +55,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_rotate_camera(event.relative.x, event.relative.y, mouse_sensitivity)
 
-# Right-side touch drag controls the camera; the HUD buttons remain reserved.
+# Swipe anywhere on the open right half of the screen to rotate the camera.
 func _input(event: InputEvent) -> void:
+	var screen_size: Vector2 = get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			var size := get_viewport().get_visible_rect().size
-			var in_camera_area: bool = event.position.x > size.x * 0.43 and event.position.y > 105.0 and event.position.y < size.y - 205.0
-			if in_camera_area and _touch_look_id == -1:
+			var reserved_top: bool = event.position.x > screen_size.x - 195.0 and event.position.y < 345.0
+			var reserved_bottom: bool = event.position.x > screen_size.x - 205.0 and event.position.y > screen_size.y - 220.0
+			var can_look: bool = event.position.x > screen_size.x * 0.38 and not reserved_top and not reserved_bottom
+			if can_look and _touch_look_id == -1:
 				_touch_look_id = event.index
 				_last_touch = event.position
 		elif event.index == _touch_look_id:
 			_touch_look_id = -1
 	elif event is InputEventScreenDrag and event.index == _touch_look_id:
-		var delta: Vector2 = event.position - _last_touch
-		_last_touch = event.position
-		_rotate_camera(delta.x, delta.y, touch_sensitivity)
+		_rotate_camera(event.relative.x, event.relative.y, touch_sensitivity)
 
 func _rotate_camera(dx: float, dy: float, sensitivity: float) -> void:
 	rotate_y(-dx * sensitivity)
@@ -71,10 +77,13 @@ func _rotate_camera(dx: float, dy: float, sensitivity: float) -> void:
 	camera_pivot.rotation.x = clampf(camera_pivot.rotation.x, deg_to_rad(-70.0), deg_to_rad(55.0))
 
 func _physics_process(delta: float) -> void:
-	if not is_on_floor():
-		velocity.y -= gravity * delta
-	elif Input.is_action_just_pressed("jump"):
-		velocity.y = jump_velocity
+	if flight_active:
+		velocity.y = mobile_flight_vertical * 6.0
+	else:
+		if not is_on_floor():
+			velocity.y -= gravity * delta
+		elif Input.is_action_just_pressed("jump"):
+			velocity.y = jump_velocity
 	var keyboard := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var input_dir := mobile_move if mobile_move.length() > 0.05 else keyboard
 	var direction := (transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
@@ -104,6 +113,13 @@ func _animate_character(delta: float, moving: bool, sprinting: bool) -> void:
 		_right_leg.rotation.x = move_toward(_right_leg.rotation.x, 0.0, delta * 4.0)
 		_left_arm.rotation.x = move_toward(_left_arm.rotation.x, 0.0, delta * 4.0)
 		_right_arm.rotation.x = move_toward(_right_arm.rotation.x, 0.0, delta * 4.0)
+
+func _toggle_flight() -> void:
+	flight_active = not flight_active
+	mobile_flight_vertical = 0.0
+	velocity.y = 0.0
+	if mobile_hud != null:
+		mobile_hud.set_flight_active(flight_active)
 
 func _toggle_camera() -> void:
 	first_person = not first_person

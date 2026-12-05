@@ -4,6 +4,11 @@ signal movement_changed(value: Vector2)
 signal sprint_changed(value: bool)
 signal camera_toggle_requested
 
+const STICK_RADIUS := 88.0
+const STICK_KNOB_RADIUS := 35.0
+const STICK_TRAVEL := 55.0
+const SPRINT_RADIUS := 70.0
+
 var _stick_id := -1
 var _stick_origin := Vector2.ZERO
 var _stick_value := Vector2.ZERO
@@ -17,7 +22,7 @@ func _input(event: InputEvent) -> void:
 	var size := get_viewport_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if event.position.x < size.x * 0.43 and event.position.y > size.y * 0.55 and _stick_id == -1:
+			if event.position.x < size.x * 0.43 and event.position.y > size.y * 0.48 and _stick_id == -1:
 				_stick_id = event.index
 				_stick_origin = event.position
 				_set_stick(event.position)
@@ -42,25 +47,34 @@ func _input(event: InputEvent) -> void:
 		accept_event()
 
 func _set_stick(position: Vector2) -> void:
-	_stick_value = ((position - _stick_origin) / 72.0).limit_length(1.0)
+	_stick_value = ((position - _stick_origin) / STICK_TRAVEL).limit_length(1.0)
 	movement_changed.emit(_stick_value)
 	queue_redraw()
 
 func _inside_sprint(p: Vector2, s: Vector2) -> bool:
-	return p.distance_to(Vector2(s.x - 92.0, s.y - 100.0)) < 58.0
+	return p.distance_to(Vector2(s.x - 112.0, s.y - 132.0)) < SPRINT_RADIUS + 12.0
 
 func _inside_camera_button(p: Vector2, s: Vector2) -> bool:
-	return Rect2(s.x - 150.0, 24.0, 126.0, 62.0).has_point(p)
+	return Rect2(s.x - 178.0, 22.0, 154.0, 72.0).has_point(p)
 
 func _draw() -> void:
 	var s := get_viewport_rect().size
-	var center := _stick_origin if _stick_id != -1 else Vector2(112.0, s.y - 112.0)
-	draw_circle(center, 68.0, Color(0.05, 0.07, 0.09, 0.30))
-	draw_circle(center + _stick_value * 42.0, 27.0, Color(0.85, 0.88, 0.92, 0.68))
-	draw_circle(Vector2(s.x - 92.0, s.y - 100.0), 52.0, Color(0.72, 0.12, 0.10, 0.78))
-	draw_string(ThemeDB.fallback_font, Vector2(s.x - 117.0, s.y - 94.0), "БЕГ", HORIZONTAL_ALIGNMENT_CENTER, 50.0, 18, Color.WHITE)
-	draw_rect(Rect2(s.x - 150.0, 24.0, 126.0, 62.0), Color(0.05, 0.07, 0.09, 0.62), true, 12.0)
-	draw_string(ThemeDB.fallback_font, Vector2(s.x - 138.0, 63.0), "КАМЕРА", HORIZONTAL_ALIGNMENT_LEFT, 110.0, 17, Color.WHITE)
+	var center := _stick_origin if _stick_id != -1 else Vector2(145.0, s.y - 145.0)
+	draw_circle(center, STICK_RADIUS, Color(0.035, 0.045, 0.055, 0.48))
+	draw_arc(center, STICK_RADIUS - 3.0, 0.0, TAU, 48, Color(0.78, 0.82, 0.88, 0.42), 3.0)
+	draw_circle(center + _stick_value * STICK_TRAVEL, STICK_KNOB_RADIUS, Color(0.88, 0.91, 0.96, 0.82))
+	draw_arc(center + _stick_value * STICK_TRAVEL, STICK_KNOB_RADIUS - 2.0, 0.0, TAU, 36, Color(1.0, 1.0, 1.0, 0.65), 2.0)
+
+	var sprint_center := Vector2(s.x - 112.0, s.y - 132.0)
+	draw_circle(sprint_center, SPRINT_RADIUS, Color(0.66, 0.075, 0.065, 0.88))
+	draw_arc(sprint_center, SPRINT_RADIUS - 3.0, 0.0, TAU, 48, Color(1.0, 0.56, 0.48, 0.85), 3.0)
+	draw_string(ThemeDB.fallback_font, sprint_center + Vector2(-30.0, 7.0), "БЕГ", HORIZONTAL_ALIGNMENT_CENTER, 60.0, 22, Color.WHITE)
+
+	var camera_rect := Rect2(s.x - 178.0, 22.0, 154.0, 72.0)
+	draw_rect(camera_rect, Color(0.035, 0.045, 0.055, 0.78), true, 14.0)
+	draw_rect(camera_rect, Color(0.85, 0.88, 0.92, 0.55), false, 14.0, 2.0)
+	draw_string(ThemeDB.fallback_font, Vector2(s.x - 160.0, 67.0), "КАМЕРА", HORIZONTAL_ALIGNMENT_CENTER, 118.0, 19, Color.WHITE)
+
 	draw_circle(Vector2(82.0, 82.0), 56.0, Color(0.02, 0.04, 0.05, 0.68))
 	draw_circle(Vector2(82.0, 82.0), 43.0, Color(0.20, 0.28, 0.25, 0.92))
 	for i in range(5):

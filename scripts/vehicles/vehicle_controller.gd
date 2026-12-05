@@ -19,6 +19,7 @@ var first_person_camera := false
 var camera_yaw := 0.0
 var camera_pitch := -0.18
 var drifting := false
+var handbrake_input := false
 var smoke_emitters: Array[GPUParticles3D] = []
 var wheels: Array[Node3D] = []
 var body_collision: CollisionShape3D
@@ -91,6 +92,9 @@ func set_paint(color: Color) -> void:
 			material.roughness = 0.32
 			mesh_node.material_override = material
 
+func set_handbrake(value: bool) -> void:
+	handbrake_input = value
+
 func set_controls(throttle: float, steering: float) -> void:
 	throttle_input = clampf(throttle, -1.0, 1.0)
 	steering_input = clampf(steering, -1.0, 1.0)
@@ -147,8 +151,10 @@ func _physics_process(delta: float) -> void:
 	if absf(speed) > 0.15:
 		rotate_y(-steering * steering_speed * delta * clampf(absf(speed) / 8.0, 0.25, 1.0) * signf(speed))
 	velocity = -global_transform.basis.z * speed
-	var lateral_drift := absf(steering) > 0.48 and absf(speed) > 9.0
-	drifting = lateral_drift and absf(speed) > 12.0
+	var lateral_drift := (absf(steering) > 0.48 or (handbrake_input and absf(steering) > 0.16)) and absf(speed) > 8.0
+	drifting = lateral_drift and absf(speed) > 10.0
+	if handbrake_input and absf(speed) > 2.0:
+		speed = move_toward(speed, 0.0, acceleration * 0.48 * delta)
 	for smoke in smoke_emitters:
 		smoke.emitting = drifting
 	velocity.y -= ProjectSettings.get_setting("physics/3d/default_gravity") * delta

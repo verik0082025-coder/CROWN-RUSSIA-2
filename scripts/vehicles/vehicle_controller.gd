@@ -21,6 +21,9 @@ var camera_pitch := -0.18
 var drifting := false
 var handbrake_input := false
 var smoke_emitters: Array[GPUParticles3D] = []
+var engine_player: AudioStreamPlayer3D
+var engine_playback: AudioStreamGeneratorPlayback
+var engine_phase := 0.0
 var wheels: Array[Node3D] = []
 var body_collision: CollisionShape3D
 
@@ -28,6 +31,7 @@ func _ready() -> void:
 	_ensure_body_collision()
 	_build_fallback_car()
 	_build_camera()
+	_create_engine_audio()
 	set_physics_process(true)
 
 func _ensure_body_collision() -> void:
@@ -162,6 +166,41 @@ func _physics_process(delta: float) -> void:
 	for wheel in wheels:
 		if is_instance_valid(wheel):
 			wheel.rotate_x(-speed * delta / 0.34)
+	_update_engine_audio()
+
+func _create_engine_audio() -> void:
+	engine_player = AudioStreamPlayer3D.new()
+	engine_player.name = "BMWEngineSound"
+	engine_player.volume_db = -9.0
+	engine_player.max_distance = 85.0
+	var generator := AudioStreamGenerator.new()
+	generator.mix_rate = 22050.0
+	generator.buffer_length = 0.25
+	engine_player.stream = generator
+	add_child(engine_player)
+	engine_player.play()
+	engine_playback = engine_player.get_stream_playback() as AudioStreamGeneratorPlayback
+
+func _update_engine_audio() -> void:
+	if engine_playback == null:
+		return
+	var frames := mini(engine_playback.get_frames_available(), 512)
+	if frames <= 0:
+		return
+	var samples := PackedVector2Array()
+	samples.resize(frames)
+	var frequency := 48.0 + absf(speed) * 5.2
+	var volume := 0.0 if not active else (0.025 + minf(absf(speed) / max_speed, 1.0) * 0.075)
+	if active and throttle_input > 0.05:
+		volume *= 1.25
+	for i in range(frames):
+		engine_phase += TAU * frequency / 22050.0
+		if engine_phase > TAU:
+			engine_phase -= TAU
+		var wave := sin(engine_phase) * 0.72 + sin(engine_phase * 2.0) * 0.20 + sin(engine_phase * 3.0) * 0.08
+		var sample := clampf(wave * volume, -0.95, 0.95)
+		samples[i] = Vector2(sample, sample)
+	engine_playback.push_buffer(samples)
 
 func _build_camera() -> void:
 	camera_pivot = Node3D.new()

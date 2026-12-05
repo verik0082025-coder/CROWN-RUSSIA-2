@@ -263,7 +263,7 @@ func _load_player_data() -> void:
 		owned_businesses = save.get_value("player", "businesses", {})
 
 func _create_river(player: CharacterBody3D) -> void:
-	_add_box("RiverBed", Vector3(20.0, 0.35, 230.0), Vector3(105.0, -0.22, 0.0), Color(0.10, 0.18, 0.19), false)
+	_add_box("RiverBed", Vector3(20.0, 0.35, 230.0), Vector3(150.0, -0.22, 0.0), Color(0.10, 0.18, 0.19), false)
 	var water := MeshInstance3D.new()
 	water.name = "RiverWater"
 	var plane := PlaneMesh.new()
@@ -275,10 +275,10 @@ func _create_river(player: CharacterBody3D) -> void:
 	material.metallic = 0.32
 	material.roughness = 0.18
 	water.material_override = material
-	water.position = Vector3(105.0, 0.12, 0.0)
+	water.position = Vector3(150.0, 0.12, 0.0)
 	add_child(water)
 	var river := Area3D.new()
-	river.position = Vector3(105.0, 0.0, 0.0)
+	river.position = Vector3(150.0, 0.0, 0.0)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(19.0, 3.0, 228.0)
@@ -320,8 +320,8 @@ func _build_environment() -> void:
 
 func _build_city() -> void:
 	# Island ground, sandy shoreline and ocean beyond the city limits.
-	_add_box("Ground", Vector3(260.0, 1.0, 260.0), Vector3(0.0, -0.55, 0.0), Color(0.16, 0.24, 0.18))
-	_add_box("SandyShore", Vector3(315.0, 0.12, 315.0), Vector3(0.0, -0.49, 0.0), Color(0.62, 0.48, 0.31), false)
+	_add_box("Ground", Vector3(360.0, 1.0, 360.0), Vector3(0.0, -0.55, 0.0), Color(0.16, 0.24, 0.18))
+	_add_box("SandyShore", Vector3(420.0, 0.12, 420.0), Vector3(0.0, -0.49, 0.0), Color(0.62, 0.48, 0.31), false)
 	var ocean := MeshInstance3D.new()
 	ocean.name = "Ocean"
 	var ocean_mesh := PlaneMesh.new()
@@ -336,13 +336,13 @@ func _build_city() -> void:
 	ocean.position.y = -0.46
 	add_child(ocean)
 	# A connected street grid: intersections every 36 metres.
-	for road_index in range(-3, 4):
+	for road_index in range(-4, 5):
 		var coordinate := float(road_index * 36)
-		_add_box("Road_NS_%d" % road_index, Vector3(13.0, 0.12, 260.0), Vector3(coordinate, 0.04, 0.0), Color(0.075, 0.082, 0.09), false)
-		_add_box("Road_EW_%d" % road_index, Vector3(260.0, 0.12, 13.0), Vector3(0.0, 0.045, coordinate), Color(0.075, 0.082, 0.09), false)
-		_add_box("Walk_NS_L_%d" % road_index, Vector3(2.2, 0.20, 260.0), Vector3(coordinate - 7.6, 0.10, 0.0), Color(0.43, 0.43, 0.40), false)
+		_add_box("Road_NS_%d" % road_index, Vector3(13.0, 0.12, 360.0), Vector3(coordinate, 0.04, 0.0), Color(0.075, 0.082, 0.09), false)
+		_add_box("Road_EW_%d" % road_index, Vector3(360.0, 0.12, 13.0), Vector3(0.0, 0.045, coordinate), Color(0.075, 0.082, 0.09), false)
+		_add_box("Walk_NS_L_%d" % road_index, Vector3(2.2, 0.20, 360.0), Vector3(coordinate - 7.6, 0.10, 0.0), Color(0.43, 0.43, 0.40), false)
 		_add_box("Walk_NS_R_%d" % road_index, Vector3(2.2, 0.20, 260.0), Vector3(coordinate + 7.6, 0.10, 0.0), Color(0.43, 0.43, 0.40), false)
-		_add_box("Walk_EW_L_%d" % road_index, Vector3(260.0, 0.20, 2.2), Vector3(0.0, 0.10, coordinate - 7.6), Color(0.43, 0.43, 0.40), false)
+		_add_box("Walk_EW_L_%d" % road_index, Vector3(360.0, 0.20, 2.2), Vector3(0.0, 0.10, coordinate - 7.6), Color(0.43, 0.43, 0.40), false)
 		_add_box("Walk_EW_R_%d" % road_index, Vector3(260.0, 0.20, 2.2), Vector3(0.0, 0.10, coordinate + 7.6), Color(0.43, 0.43, 0.40), false)
 
 	# City blocks with varied building footprints and heights.
@@ -352,7 +352,7 @@ func _build_city() -> void:
 		Color(0.68, 0.61, 0.50), Color(0.51, 0.47, 0.46)
 	]
 	var building_id := 0
-	for gx in range(-3, 3):
+	for gx in range(-4, 3):
 		for gz in range(-3, 3):
 			var block_x := float(gx * 36 + 18)
 			var block_z := float(gz * 36 + 18)

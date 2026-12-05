@@ -25,6 +25,7 @@ var _left_leg: Node3D
 var _right_leg: Node3D
 var _left_arm: Node3D
 var _right_arm: Node3D
+var swimming := false
 
 func _ready() -> void:
 	_create_visual()
@@ -65,7 +66,22 @@ func _rotate_camera(dx: float, dy: float, sensitivity: float) -> void:
 	camera_pivot.rotate_x(-dy * sensitivity)
 	camera_pivot.rotation.x = clampf(camera_pivot.rotation.x, deg_to_rad(-70.0), deg_to_rad(55.0))
 
+func set_swimming(value: bool) -> void:
+	swimming = value
+	if swimming:
+		flight_active = false
+		velocity.y = 0.0
+
 func _physics_process(delta: float) -> void:
+	if swimming:
+		velocity.y = move_toward(velocity.y, 0.6, delta * 2.0)
+		var swim_input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		var swim_dir := (transform.basis * Vector3(swim_input.x, 0.0, swim_input.y)).normalized()
+		velocity.x = swim_dir.x * 2.7
+		velocity.z = swim_dir.z * 2.7
+		move_and_slide()
+		_animate_character(delta, swim_dir.length() > 0.1, false)
+		return
 	if flight_active:
 		velocity.y = mobile_flight_vertical * 6.0
 	else:

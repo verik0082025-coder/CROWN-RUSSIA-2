@@ -5,11 +5,17 @@ const VEHICLE_SCRIPT = preload("res://scripts/vehicles/vehicle_controller.gd")
 const VEHICLE_HUD_SCRIPT = preload("res://scripts/vehicles/vehicle_hud.gd")
 
 var demo_vehicle: CharacterBody3D
-var vehicle_hud: CanvasLayer
+var vehicle_hud: Control
 var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
 var graphics_panel: PanelContainer
 var graphics_far_distance := 350.0
+var player_ref: CharacterBody3D
+var tablet_panel: PanelContainer
+var balance_label: Label
+var player_balance := 250000
+var owned_businesses: Dictionary = {}
+var business_income_timer: Timer
 
 func _ready() -> void:
 	_build_environment()
@@ -18,12 +24,21 @@ func _ready() -> void:
 	var player := PLAYER_SCENE.instantiate()
 	player.position = Vector3(0.0, 1.2, 8.0)
 	add_child(player)
-	_spawn_demo_vehicle()
+	player_ref = player
+	_create_river(player)
+	_create_tablet()
+	_load_player_data()
+	_update_balance_ui()
+	_start_business_income()
 
 func _spawn_demo_vehicle() -> void:
+	if demo_vehicle != null and is_instance_valid(demo_vehicle):
+		demo_vehicle.global_position = player_ref.global_position + Vector3(4.0, 0.8, 2.0)
+		demo_vehicle.speed = 0.0
+		return
 	demo_vehicle = VEHICLE_SCRIPT.new()
 	demo_vehicle.name = "CrownDemoVehicle"
-	demo_vehicle.position = Vector3(7.0, 0.35, 8.0)
+	demo_vehicle.position = player_ref.global_position + Vector3(4.0, 0.8, 2.0)
 	add_child(demo_vehicle)
 	# Prefer the bundled BMW M5 CS model; fall back to an installed vehicle mod.
 	var bmw_path := "res://mods/vehicles/bmw_m5_cs_f90.glb"

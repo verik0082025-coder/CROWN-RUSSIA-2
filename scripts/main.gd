@@ -33,12 +33,12 @@ func _ready() -> void:
 
 func _spawn_demo_vehicle() -> void:
 	if demo_vehicle != null and is_instance_valid(demo_vehicle):
-		demo_vehicle.global_position = player_ref.global_position + Vector3(4.0, 0.8, 2.0)
+		demo_vehicle.global_position = Vector3(player_ref.global_position.x + 4.0, -0.05, player_ref.global_position.z + 2.0)
 		demo_vehicle.speed = 0.0
 		return
 	demo_vehicle = VEHICLE_SCRIPT.new()
 	demo_vehicle.name = "CrownDemoVehicle"
-	demo_vehicle.position = player_ref.global_position + Vector3(4.0, 0.8, 2.0)
+	demo_vehicle.position = Vector3(player_ref.global_position.x + 4.0, -0.05, player_ref.global_position.z + 2.0)
 	add_child(demo_vehicle)
 	# Prefer the bundled BMW M5 CS model; fall back to an installed vehicle mod.
 	var bmw_path := "res://mods/vehicles/bmw_m5_cs_f90.glb"

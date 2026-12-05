@@ -16,6 +16,7 @@ var balance_label: Label
 var player_balance := 250000
 var owned_businesses: Dictionary = {}
 var business_income_timer: Timer
+var enter_vehicle_button: Button
 
 func _ready() -> void:
 	_build_environment()
@@ -63,6 +64,7 @@ func _spawn_demo_vehicle() -> void:
 	vehicle_hud.exit_requested.connect(_exit_vehicle)
 	vehicle_hud.paint_requested.connect(_on_vehicle_paint)
 	var enter_button := Button.new()
+	enter_vehicle_button = enter_button
 	enter_button.text = "СЕСТЬ В АВТО"
 	enter_button.custom_minimum_size = Vector2(150.0, 48.0)
 	enter_button.anchor_left = 1.0
@@ -82,6 +84,8 @@ func _spawn_demo_vehicle() -> void:
 func _enter_vehicle() -> void:
 	if demo_vehicle == null:
 		return
+	if is_instance_valid(enter_vehicle_button):
+		enter_vehicle_button.visible = false
 	demo_vehicle.set_active(true)
 	vehicle_hud.visible = true
 	vehicle_hud.set_process_input(true)
@@ -99,11 +103,14 @@ func _enter_vehicle() -> void:
 func _exit_vehicle() -> void:
 	if demo_vehicle == null:
 		return
+	if is_instance_valid(enter_vehicle_button):
+		enter_vehicle_button.visible = true
 	demo_vehicle.set_active(false)
 	vehicle_hud.visible = false
 	vehicle_hud.set_process_input(false)
 	for child in get_children():
 		if child is CharacterBody3D and child != demo_vehicle:
+			child.global_position = Vector3(demo_vehicle.global_position.x + 3.0, 1.2, demo_vehicle.global_position.z)
 			child.set_physics_process(true)
 			var player_camera := child.find_child("Camera3D", true, false)
 			if player_camera is Camera3D:

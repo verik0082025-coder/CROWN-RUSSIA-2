@@ -4,7 +4,7 @@ const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
 const VEHICLE_SCRIPT = preload("res://scripts/vehicles/vehicle_controller.gd")
 const VEHICLE_HUD_SCRIPT = preload("res://scripts/vehicles/vehicle_hud.gd")
 
-var demo_vehicle: CharacterBody3D
+var demo_vehicle
 var vehicle_hud: Control
 var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
@@ -55,6 +55,7 @@ func _spawn_demo_vehicle() -> void:
 	vehicle_hud = VEHICLE_HUD_SCRIPT.new()
 	add_child(vehicle_hud)
 	vehicle_hud.visible = false
+	vehicle_hud.set_process_input(false)
 	vehicle_hud.controls_changed.connect(_on_vehicle_controls)
 	vehicle_hud.exit_requested.connect(_exit_vehicle)
 	vehicle_hud.paint_requested.connect(_on_vehicle_paint)
@@ -80,6 +81,7 @@ func _enter_vehicle() -> void:
 		return
 	demo_vehicle.set_active(true)
 	vehicle_hud.visible = true
+	vehicle_hud.set_process_input(true)
 	for child in get_children():
 		if child is CharacterBody3D and child != demo_vehicle:
 			child.set_physics_process(false)
@@ -89,12 +91,14 @@ func _enter_vehicle() -> void:
 			var player_hud := child.find_child("MobileHUD", true, false)
 			if player_hud is Control:
 				player_hud.visible = false
+				player_hud.set_process_input(false)
 
 func _exit_vehicle() -> void:
 	if demo_vehicle == null:
 		return
 	demo_vehicle.set_active(false)
 	vehicle_hud.visible = false
+	vehicle_hud.set_process_input(false)
 	for child in get_children():
 		if child is CharacterBody3D and child != demo_vehicle:
 			child.set_physics_process(true)
@@ -104,6 +108,7 @@ func _exit_vehicle() -> void:
 			var player_hud := child.find_child("MobileHUD", true, false)
 			if player_hud is Control:
 				player_hud.visible = true
+				player_hud.set_process_input(true)
 
 func _on_vehicle_controls(throttle: float, steering: float) -> void:
 	if demo_vehicle != null:

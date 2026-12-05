@@ -14,6 +14,12 @@ var speed := 0.0
 var paint_color := Color(0.78, 0.04, 0.08)
 var visual_root: Node3D
 var follow_camera: Camera3D
+var camera_pivot: Node3D
+var first_person_camera := false
+var camera_yaw := 0.0
+var camera_pitch := -0.18
+var drifting := false
+var smoke_emitters: Array[GPUParticles3D] = []
 var wheels: Array[Node3D] = []
 var body_collision: CollisionShape3D
 
@@ -96,6 +102,32 @@ func set_active(value: bool) -> void:
 	if not value:
 		set_controls(0.0, 0.0)
 
+func toggle_camera() -> void:
+	first_person_camera = not first_person_camera
+	camera_yaw = 0.0
+	camera_pitch = -0.18
+	_update_camera_transform()
+
+func drag_camera(delta: Vector2) -> void:
+	if first_person_camera:
+		return
+	camera_yaw -= delta.x * 0.006
+	camera_pitch = clampf(camera_pitch - delta.y * 0.004, -0.55, 0.18)
+	_update_camera_transform()
+
+func _update_camera_transform() -> void:
+	if camera_pivot == null:
+		return
+	camera_pivot.rotation = Vector3(camera_pitch, camera_yaw, 0.0)
+	if first_person_camera:
+		camera_pivot.position = Vector3(0.0, 1.48, -0.48)
+		follow_camera.position = Vector3.ZERO
+		follow_camera.rotation = Vector3.ZERO
+	else:
+		camera_pivot.position = Vector3(0.0, 1.45, 0.0)
+		follow_camera.position = Vector3(0.0, 1.0, 7.2)
+		follow_camera.rotation = Vector3(-0.12, 0.0, 0.0)
+
 func _physics_process(delta: float) -> void:
 	if not active:
 		return
@@ -115,6 +147,10 @@ func _physics_process(delta: float) -> void:
 	if absf(speed) > 0.15:
 		rotate_y(-steering * steering_speed * delta * clampf(absf(speed) / 8.0, 0.25, 1.0) * signf(speed))
 	velocity = -global_transform.basis.z * speed
+	var lateral_drift := absf(steering) > 0.48 and absf(speed) > 9.0
+	drifting = lateral_drift and absf(speed) > 12.0
+	for smoke in smoke_emitters:
+		smoke.emitting = drifting
 	velocity.y -= ProjectSettings.get_setting("physics/3d/default_gravity") * delta
 	move_and_slide()
 	for wheel in wheels:
@@ -122,12 +158,47 @@ func _physics_process(delta: float) -> void:
 			wheel.rotate_x(-speed * delta / 0.34)
 
 func _build_camera() -> void:
+	camera_pivot = Node3D.new()
+	camera_pivot.name = "VehicleCameraPivot"
+	camera_pivot.position = Vector3(0.0, 1.45, 0.0)
+	add_child(camera_pivot)
 	follow_camera = Camera3D.new()
 	follow_camera.name = "VehicleCamera"
-	follow_camera.position = Vector3(0.0, 3.2, 7.5)
-	follow_camera.rotation_degrees = Vector3(-14.0, 0.0, 0.0)
+	follow_camera.position = Vector3(0.0, 1.0, 7.2)
+	follow_camera.rotation = Vector3(-0.12, 0.0, 0.0)
 	follow_camera.current = false
-	add_child(follow_camera)
+	camera_pivot.add_child(follow_camera)
+	_create_drift_smoke()
+
+func _create_drift_smoke() -> void:
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.22
+	sphere.height = 0.44
+	var smoke_material := StandardMaterial3D.new()
+	smoke_material.albedo_color = Color(0.72, 0.74, 0.76, 0.42)
+	smoke_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smoke_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sphere.material = smoke_material
+	for x in [-0.88, 0.88]:
+		var particles := GPUParticles3D.new()
+		particles.name = "DriftSmoke"
+		particles.amount = 36
+		particles.lifetime = 1.1
+		particles.emitting = false
+		particles.position = Vector3(x, 0.42, 1.55)
+		particles.draw_pass_1 = sphere
+		var process := ParticleProcessMaterial.new()
+		process.direction = Vector3(0.0, 1.0, 0.0)
+		process.spread = 32.0
+		process.initial_velocity_min = 0.8
+		process.initial_velocity_max = 2.2
+		process.gravity = Vector3(0.0, 0.7, 0.0)
+		process.scale_min = 0.55
+		process.scale_max = 1.25
+		process.color = Color(0.78, 0.80, 0.82, 0.55)
+		particles.process_material = process
+		add_child(particles)
+		smoke_emitters.append(particles)
 
 func _build_fallback_car() -> void:
 	visual_root = Node3D.new()

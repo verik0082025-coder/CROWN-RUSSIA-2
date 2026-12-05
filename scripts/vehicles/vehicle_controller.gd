@@ -30,8 +30,38 @@ func set_model(model: Node3D) -> void:
 	visual_root = Node3D.new()
 	visual_root.name = "VehicleVisual"
 	add_child(visual_root)
-	model.position = Vector3.ZERO
+
+	# The supplied BMW model is authored with its length along X and in a
+	# larger-than-game scale. Rotate it to face the vehicle's -Z forward axis.
+	model.rotation = Vector3(0.0, PI * 0.5, 0.0)
+	model.scale = Vector3.ONE * 0.25
 	visual_root.add_child(model)
+
+	# Recenter imported geometry on the vehicle origin and place its wheels
+	# close to the ground. Keep the existing 2 x 1.1 x 4.1 m collision body.
+	var bounds := _get_model_bounds(model, visual_root)
+	if bounds.size.length() > 0.01:
+		model.position -= Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)
+
+func _get_model_bounds(root: Node, relative_to: Node3D) -> AABB:
+	var combined := AABB()
+	var has_bounds := false
+	for node in root.find_children("*", "VisualInstance3D", true, false):
+		var visual := node as VisualInstance3D
+		if visual == null:
+			continue
+		var local_box := visual.get_aabb()
+		var transform := relative_to.global_transform.affine_inverse() * visual.global_transform
+		for x in [local_box.position.x, local_box.end.x]:
+			for y in [local_box.position.y, local_box.end.y]:
+				for z in [local_box.position.z, local_box.end.z]:
+					var point := transform * Vector3(x, y, z)
+					if not has_bounds:
+						combined = AABB(point, Vector3.ZERO)
+						has_bounds = true
+					else:
+						combined = combined.expand(point)
+	return combined
 
 func set_paint(color: Color) -> void:
 	paint_color = color

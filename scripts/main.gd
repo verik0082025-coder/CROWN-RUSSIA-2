@@ -25,11 +25,18 @@ func _spawn_demo_vehicle() -> void:
 	demo_vehicle.name = "CrownDemoVehicle"
 	demo_vehicle.position = Vector3(7.0, 0.8, 8.0)
 	add_child(demo_vehicle)
-	var catalog: Array[Dictionary] = ModManager.get_vehicle_catalog()
-	if not catalog.is_empty():
-		var model := ModManager.load_vehicle_model(catalog[0])
-		if model != null:
-			demo_vehicle.set_model(model)
+	# Prefer the bundled BMW M5 CS model; fall back to an installed vehicle mod.
+	var bmw_path := "res://mods/vehicles/bmw_m5_cs_f90.glb"
+	var bmw_resource: Resource = load(bmw_path) if ResourceLoader.exists(bmw_path) else null
+	var bmw_model: Node3D = bmw_resource.instantiate() if bmw_resource is PackedScene else null
+	if bmw_model != null:
+		demo_vehicle.set_model(bmw_model)
+	else:
+		var catalog: Array[Dictionary] = ModManager.get_vehicle_catalog()
+		if not catalog.is_empty():
+			var model := ModManager.load_vehicle_model(catalog[0])
+			if model != null:
+				demo_vehicle.set_model(model)
 	vehicle_hud = VEHICLE_HUD_SCRIPT.new()
 	add_child(vehicle_hud)
 	vehicle_hud.visible = false
@@ -92,7 +99,7 @@ func _on_vehicle_paint(color: Color) -> void:
 		demo_vehicle.set_paint(color)
 
 func _build_environment() -> void:
-	var world_environment = WorldEnvironment.new()
+	world_environment = WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()

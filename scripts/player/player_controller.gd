@@ -63,8 +63,11 @@ func _on_camera_dragged(delta: Vector2) -> void:
 
 func _rotate_camera(dx: float, dy: float, sensitivity: float) -> void:
 	rotate_y(-dx * sensitivity)
-	camera_pivot.rotate_x(-dy * sensitivity)
-	camera_pivot.rotation.x = clampf(camera_pivot.rotation.x, deg_to_rad(-70.0), deg_to_rad(55.0))
+	if not first_person:
+		camera_pivot.rotate_x(-dy * sensitivity)
+		camera_pivot.rotation.x = clampf(camera_pivot.rotation.x, deg_to_rad(-70.0), deg_to_rad(55.0))
+	else:
+		camera_pivot.rotation.x = 0.0
 
 func set_swimming(value: bool) -> void:
 	swimming = value
@@ -130,15 +133,17 @@ func _toggle_flight() -> void:
 
 func _toggle_camera() -> void:
 	first_person = not first_person
+	camera_pivot.rotation.x = 0.0
 	if first_person:
-		camera.position = Vector3.ZERO
 		camera_pivot.position = Vector3(0.0, 1.62, 0.0)
+		camera.position = Vector3(0.0, 0.0, 0.0)
+		camera.rotation = Vector3.ZERO
 		body_mesh.visible = false
 	else:
 		camera_pivot.position = Vector3(0.0, 1.55, 0.0)
 		camera.position = Vector3(0.0, 0.55, 4.2)
+		camera.rotation = Vector3.ZERO
 		body_mesh.visible = true
-	camera.look_at(Vector3(0.0, 1.25, -2.0))
 
 func _create_visual() -> void:
 	body_mesh = Node3D.new()

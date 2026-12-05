@@ -218,6 +218,28 @@ func _place_builder_object(screen_position: Vector2) -> void:
 	mesh_instance.mesh = mesh
 	mesh_instance.material_override = material
 	item.add_child(mesh_instance)
+	if builder_kind == "house":
+		var window_material := StandardMaterial3D.new()
+		window_material.albedo_color = Color(1.0, 0.72, 0.34)
+		window_material.emission_enabled = true
+		window_material.emission = Color(1.0, 0.48, 0.12)
+		for wx in [-2.0, 2.0]:
+			var window := MeshInstance3D.new()
+			var window_mesh := BoxMesh.new()
+			window_mesh.size = Vector3(1.35, 1.4, 0.12)
+			window.mesh = window_mesh
+			window.material_override = window_material
+			window.position = Vector3(wx, 1.5, -4.06)
+			item.add_child(window)
+		var door := MeshInstance3D.new()
+		var door_mesh := BoxMesh.new()
+		door_mesh.size = Vector3(1.25, 2.8, 0.14)
+		door.mesh = door_mesh
+		var door_material := StandardMaterial3D.new()
+		door_material.albedo_color = Color(0.20, 0.11, 0.07)
+		door.material_override = door_material
+		door.position = Vector3(0.0, -2.55, -4.08)
+		item.add_child(door)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = mesh.size

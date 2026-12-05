@@ -55,9 +55,13 @@ func _enter_vehicle() -> void:
 	vehicle_hud.visible = true
 	for child in get_children():
 		if child is CharacterBody3D and child != demo_vehicle:
+			child.set_physics_process(false)
 			var player_camera := child.find_child("Camera3D", true, false)
 			if player_camera is Camera3D:
 				player_camera.current = false
+			var player_hud := child.find_child("MobileHUD", true, false)
+			if player_hud is Control:
+				player_hud.visible = false
 
 func _exit_vehicle() -> void:
 	if demo_vehicle == null:
@@ -66,9 +70,13 @@ func _exit_vehicle() -> void:
 	vehicle_hud.visible = false
 	for child in get_children():
 		if child is CharacterBody3D and child != demo_vehicle:
+			child.set_physics_process(true)
 			var player_camera := child.find_child("Camera3D", true, false)
 			if player_camera is Camera3D:
 				player_camera.current = true
+			var player_hud := child.find_child("MobileHUD", true, false)
+			if player_hud is Control:
+				player_hud.visible = true
 
 func _on_vehicle_controls(throttle: float, steering: float) -> void:
 	if demo_vehicle != null:

@@ -26,6 +26,7 @@ func set_model(model: Node3D) -> void:
 		return
 	if visual_root != null:
 		visual_root.queue_free()
+	wheels.clear()
 	visual_root = Node3D.new()
 	visual_root.name = "VehicleVisual"
 	add_child(visual_root)

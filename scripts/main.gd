@@ -6,10 +6,15 @@ const VEHICLE_HUD_SCRIPT = preload("res://scripts/vehicles/vehicle_hud.gd")
 
 var demo_vehicle: CharacterBody3D
 var vehicle_hud: CanvasLayer
+var world_environment: WorldEnvironment
+var sun_light: DirectionalLight3D
+var graphics_panel: PanelContainer
+var graphics_far_distance := 350.0
 
 func _ready() -> void:
 	_build_environment()
 	_build_city()
+	_create_graphics_menu()
 	var player := PLAYER_SCENE.instantiate()
 	player.position = Vector3(0.0, 1.2, 8.0)
 	add_child(player)
@@ -87,7 +92,7 @@ func _on_vehicle_paint(color: Color) -> void:
 		demo_vehicle.set_paint(color)
 
 func _build_environment() -> void:
-	var world_environment := WorldEnvironment.new()
+	var world_environment = WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
@@ -105,15 +110,30 @@ func _build_environment() -> void:
 	world_environment.environment = environment
 	add_child(world_environment)
 
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-12.0, -28.0, 0.0)
-	sun.light_color = Color(1.0, 0.70, 0.48)
-	sun.light_energy = 1.35
-	sun.shadow_enabled = true
-	add_child(sun)
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(-12.0, -28.0, 0.0)
+	sun_light.light_color = Color(1.0, 0.70, 0.48)
+	sun_light.light_energy = 1.35
+	sun_light.shadow_enabled = true
+	add_child(sun_light)
 
 func _build_city() -> void:
+	# Island ground, sandy shoreline and ocean beyond the city limits.
 	_add_box("Ground", Vector3(260.0, 1.0, 260.0), Vector3(0.0, -0.55, 0.0), Color(0.16, 0.24, 0.18))
+	_add_box("SandyShore", Vector3(315.0, 0.12, 315.0), Vector3(0.0, -0.49, 0.0), Color(0.62, 0.48, 0.31), false)
+	var ocean := MeshInstance3D.new()
+	ocean.name = "Ocean"
+	var ocean_mesh := PlaneMesh.new()
+	ocean_mesh.size = Vector2(1800.0, 1800.0)
+	ocean.mesh = ocean_mesh
+	var ocean_material := StandardMaterial3D.new()
+	ocean_material.albedo_color = Color(0.025, 0.20, 0.29)
+	ocean_material.metallic = 0.28
+	ocean_material.roughness = 0.22
+	ocean_material.uv1_scale = Vector3(24.0, 24.0, 1.0)
+	ocean.material_override = ocean_material
+	ocean.position.y = -0.43
+	add_child(ocean)
 	# A connected street grid: intersections every 36 metres.
 	for road_index in range(-3, 4):
 		var coordinate := float(road_index * 36)
@@ -142,7 +162,7 @@ func _build_city() -> void:
 				var depth := 10.0 if slot == 2 else 8.0
 				var height := float(10 + ((gx * 7 + gz * 11 + slot * 5 + 60) % 5) * 5)
 				var pos := Vector3(block_x + sx, height * 0.5, block_z + sz)
-				_add_box("Building_%03d" % building_id, Vector3(width, height, depth), pos, palette[building_id % palette.size()])
+				_add_building("Building_%03d" % building_id, Vector3(width, height, depth), pos, palette[building_id % palette.size()], building_id)
 				building_id += 1
 			_add_tree(Vector3(block_x - 11.0, 0.0, block_z - 10.0))
 			_add_tree(Vector3(block_x + 11.0, 0.0, block_z + 10.0))
@@ -152,6 +172,110 @@ func _build_city() -> void:
 		var p := float(mark * 10)
 		_add_box("LaneMarkA_%d" % mark, Vector3(0.22, 0.025, 4.0), Vector3(0.0, 0.13, p), Color(0.90, 0.84, 0.67), false)
 		_add_box("LaneMarkB_%d" % mark, Vector3(4.0, 0.025, 0.22), Vector3(p, 0.13, 0.0), Color(0.90, 0.84, 0.67), false)
+
+
+func _add_building(node_name: String, dimensions: Vector3, at: Vector3, wall_color: Color, seed_value: int) -> void:
+	_add_box(node_name, dimensions, at, wall_color)
+	# One MultiMesh per building keeps window detail inexpensive on mobile.
+	var window_mesh := BoxMesh.new()
+	window_mesh.size = Vector3.ONE
+	var transforms: Array[Transform3D] = []
+	var lit_colors: Array[Color] = []
+	var floors := maxi(2, int(dimensions.y / 4.0))
+	var columns := maxi(2, int(dimensions.x / 2.4))
+	for floor_index in range(floors):
+		for column in range(columns):
+			var x := -dimensions.x * 0.5 + (float(column) + 0.5) * dimensions.x / float(columns)
+			var y := -dimensions.y * 0.5 + 2.0 + float(floor_index) * (dimensions.y - 2.5) / float(floors)
+			var z_front := -dimensions.z * 0.5 - 0.045
+			var z_back := dimensions.z * 0.5 + 0.045
+			transforms.append(Transform3D(Basis().scaled(Vector3(0.95, 1.25, 0.07)), Vector3(x, y, z_front)))
+			transforms.append(Transform3D(Basis().scaled(Vector3(0.95, 1.25, 0.07)), Vector3(x, y, z_back)))
+			var lit := ((seed_value * 13 + floor_index * 7 + column * 3) % 11) < 4
+			var tint := Color(1.0, 0.73, 0.36) if lit else Color(0.035, 0.095, 0.13)
+			lit_colors.append(tint)
+			lit_colors.append(tint)
+	for floor_index in range(floors):
+		for column in range(columns):
+			var z := -dimensions.z * 0.5 + (float(column) + 0.5) * dimensions.z / float(columns)
+			var y := -dimensions.y * 0.5 + 2.0 + float(floor_index) * (dimensions.y - 2.5) / float(floors)
+			var x_left := -dimensions.x * 0.5 - 0.045
+			var x_right := dimensions.x * 0.5 + 0.045
+			transforms.append(Transform3D(Basis().scaled(Vector3(0.07, 1.25, 0.95)), Vector3(x_left, y, z)))
+			transforms.append(Transform3D(Basis().scaled(Vector3(0.07, 1.25, 0.95)), Vector3(x_right, y, z)))
+			var lit := ((seed_value * 17 + floor_index * 5 + column * 9) % 13) < 4
+			var tint := Color(1.0, 0.76, 0.42) if lit else Color(0.035, 0.095, 0.13)
+			lit_colors.append(tint)
+			lit_colors.append(tint)
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = window_mesh
+	multimesh.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		multimesh.set_instance_transform(i, transforms[i])
+		multimesh.set_instance_color(i, lit_colors[i])
+	var windows := MultiMeshInstance3D.new()
+	windows.name = "FacadeWindows"
+	windows.multimesh = multimesh
+	var glass_material := StandardMaterial3D.new()
+	glass_material.vertex_color_use_as_albedo = true
+	glass_material.roughness = 0.28
+	glass_material.metallic = 0.18
+	windows.material_override = glass_material
+	windows.position = at
+	add_child(windows)
+
+func _create_graphics_menu() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "GraphicsSettingsLayer"
+	add_child(layer)
+	var open_button := Button.new()
+	open_button.text = "ГРАФИКА"
+	open_button.anchor_left = 1.0
+	open_button.anchor_right = 1.0
+	open_button.offset_left = -132.0
+	open_button.offset_right = -16.0
+	open_button.offset_top = 16.0
+	open_button.offset_bottom = 58.0
+	layer.add_child(open_button)
+	graphics_panel = PanelContainer.new()
+	graphics_panel.anchor_left = 1.0
+	graphics_panel.anchor_right = 1.0
+	graphics_panel.offset_left = -250.0
+	graphics_panel.offset_right = -16.0
+	graphics_panel.offset_top = 66.0
+	graphics_panel.offset_bottom = 220.0
+	graphics_panel.visible = false
+	layer.add_child(graphics_panel)
+	var layout := VBoxContainer.new()
+	graphics_panel.add_child(layout)
+	var title := Label.new()
+	title.text = "НАСТРОЙКИ ГРАФИКИ"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	layout.add_child(title)
+	var preset := OptionButton.new()
+	preset.add_item("Низкая", 0)
+	preset.add_item("Средняя", 1)
+	preset.add_item("Высокая", 2)
+	preset.add_item("Ультра", 3)
+	preset.selected = 1
+	preset.item_selected.connect(_apply_graphics_preset)
+	layout.add_child(preset)
+	open_button.pressed.connect(func(): graphics_panel.visible = not graphics_panel.visible)
+	_apply_graphics_preset(1)
+
+func _apply_graphics_preset(index: int) -> void:
+	var shadow_enabled := index >= 1
+	sun_light.shadow_enabled = shadow_enabled
+	sun_light.directional_shadow_max_distance = [45.0, 90.0, 150.0, 220.0][index]
+	world_environment.environment.ambient_light_energy = [0.55, 0.8, 1.0, 1.2][index]
+	graphics_far_distance = [180.0, 350.0, 550.0, 800.0][index]
+	for node in get_tree().get_nodes_in_group("crown_cameras"):
+		if node is Camera3D:
+			node.far = graphics_far_distance
+	if demo_vehicle != null and demo_vehicle.follow_camera != null:
+		demo_vehicle.follow_camera.far = graphics_far_distance
 
 func _add_tree(at: Vector3) -> void:
 	var trunk := _make_cylinder(0.35, 3.0, Color(0.28, 0.18, 0.12))

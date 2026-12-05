@@ -4,11 +4,14 @@ class_name VehicleHUD
 signal controls_changed(throttle: float, steering: float)
 signal exit_requested
 signal paint_requested(color: Color)
+signal camera_toggle_requested
+signal camera_dragged(delta: Vector2)
 
 var _stick_id := -1
 var _stick_value := Vector2.ZERO
 var _gas_id := -1
 var _brake_id := -1
+var _look_id := -1
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -34,12 +37,21 @@ func _input(event: InputEvent) -> void:
 			elif _inside_exit(event.position, s):
 				exit_requested.emit()
 				get_viewport().set_input_as_handled()
+			elif _inside_camera_button(event.position, s):
+				camera_toggle_requested.emit()
+				get_viewport().set_input_as_handled()
 			elif _inside_paint(event.position, s):
 				var color_index := clampi(int((event.position.x - s.x * 0.32) / (s.x * 0.12)), 0, 2)
 				var colors := [Color(0.82, 0.035, 0.07), Color(0.04, 0.12, 0.85), Color(0.035, 0.035, 0.04)]
 				paint_requested.emit(colors[color_index])
 				get_viewport().set_input_as_handled()
+			elif event.position.x > s.x * 0.30 and event.position.y > 140.0 and event.position.y < s.y * 0.64 and _look_id == -1:
+				_look_id = event.index
+				get_viewport().set_input_as_handled()
 		else:
+			if event.index == _look_id:
+				_look_id = -1
+				get_viewport().set_input_as_handled()
 			if event.index == _stick_id:
 				_stick_id = -1
 				_stick_value = Vector2.ZERO
@@ -54,9 +66,13 @@ func _input(event: InputEvent) -> void:
 				_brake_id = -1
 				_emit_controls()
 				get_viewport().set_input_as_handled()
-	elif event is InputEventScreenDrag and event.index == _stick_id:
-		_update_stick(event.position, s)
-		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag:
+		if event.index == _stick_id:
+			_update_stick(event.position, s)
+			get_viewport().set_input_as_handled()
+		elif event.index == _look_id:
+			camera_dragged.emit(event.relative)
+			get_viewport().set_input_as_handled()
 
 func _inside_gas(p: Vector2, s: Vector2) -> bool:
 	return p.x > s.x * 0.78 and p.y > s.y * 0.48
@@ -69,6 +85,9 @@ func _inside_exit(p: Vector2, s: Vector2) -> bool:
 
 func _inside_paint(p: Vector2, s: Vector2) -> bool:
 	return Rect2(s.x * 0.32, 12.0, s.x * 0.36, 54.0).has_point(p)
+
+func _inside_camera_button(p: Vector2, s: Vector2) -> bool:
+	return Rect2(s.x * 0.72, 76.0, s.x * 0.26, 54.0).has_point(p)
 
 func _update_stick(p: Vector2, s: Vector2) -> void:
 	var center := Vector2(s.x * 0.17, s.y * 0.78)
@@ -95,6 +114,9 @@ func _draw() -> void:
 	draw_rect(Rect2(s.x * 0.72, 12.0, s.x * 0.26, 54.0), Color(0.65, 0.06, 0.06, 0.86), true)
 	draw_rect(Rect2(s.x * 0.72, 12.0, s.x * 0.26, 54.0), Color(1.0, 0.75, 0.75, 0.7), false, 2.0)
 	draw_string(ThemeDB.fallback_font, Vector2(s.x * 0.77, 46.0), "ВЫЙТИ ИЗ АВТО", HORIZONTAL_ALIGNMENT_CENTER, s.x * 0.16, 16, Color.WHITE)
+	draw_rect(Rect2(s.x * 0.72, 76.0, s.x * 0.26, 54.0), Color(0.035, 0.18, 0.34, 0.90), true)
+	draw_rect(Rect2(s.x * 0.72, 76.0, s.x * 0.26, 54.0), Color(0.55, 0.82, 1.0, 0.8), false, 2.0)
+	draw_string(ThemeDB.fallback_font, Vector2(s.x * 0.77, 111.0), "КАМЕРА 1/3", HORIZONTAL_ALIGNMENT_CENTER, s.x * 0.16, 16, Color.WHITE)
 
 func _draw_pedal(center: Vector2, label: String, color: Color, pressed: bool) -> void:
 	var fill := color.lightened(0.25) if pressed else color

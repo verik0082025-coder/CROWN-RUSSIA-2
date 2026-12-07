@@ -163,7 +163,7 @@ func _on_play_pressed() -> void:
 
 
 func _on_nation_pressed() -> void:
-	var result := get_tree().change_scene_to_file("res://scenes/control_of_nation.tscn")
+	var result := get_tree().change_scene_to_file("res://scenes/control_of_nation_3d.tscn")
 	if result != OK:
 		_show_modal("Ошибка запуска", "Не удалось открыть CONTROL OF NATION. Код: %s" % result)
 

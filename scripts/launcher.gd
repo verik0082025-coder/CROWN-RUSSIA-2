@@ -102,6 +102,16 @@ func _create_interface() -> void:
 	play.pressed.connect(_on_play_pressed)
 	add_child(play)
 
+	var nation := Button.new()
+	nation.text = "🌍  CONTROL OF NATION"
+	nation.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	nation.position = Vector2(-330.0, -198.0)
+	nation.size = Vector2(300.0, 68.0)
+	nation.add_theme_font_size_override("font_size", 22)
+	_style_button(nation, Color(0.055, 0.20, 0.32), Color(0.95, 0.72, 0.25))
+	nation.pressed.connect(_on_nation_pressed)
+	add_child(nation)
+
 	var settings := Button.new()
 	settings.text = "⚙"
 	settings.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -150,6 +160,12 @@ func _on_play_pressed() -> void:
 	var result := get_tree().change_scene_to_file(GAME_SCENE)
 	if result != OK:
 		_show_modal("Ошибка запуска", "Не удалось открыть игровой мир. Код: %s" % result)
+
+
+func _on_nation_pressed() -> void:
+	var result := get_tree().change_scene_to_file("res://scenes/control_of_nation.tscn")
+	if result != OK:
+		_show_modal("Ошибка запуска", "Не удалось открыть CONTROL OF NATION. Код: %s" % result)
 
 func _show_modal(heading: String, message: String) -> void:
 	if is_instance_valid(_modal):

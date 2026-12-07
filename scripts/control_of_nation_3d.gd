@@ -246,6 +246,7 @@ func _attack() -> void:
 	if committed > int(target.troops):
 		target.owner = selected_country
 		target.troops = maxi(5000,int(target.troops)*0.2)
+		bots[_bot_index(target_country)] = target
 		soldiers -= committed
 		money += int(target.money)*0.15
 		_set_region_owner(target_country,selected_country)

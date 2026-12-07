@@ -222,7 +222,7 @@ func _draw() -> void:
 		for p in points:
 			center += p
 		center /= float(points.size())
-		var marker := country.flag + " " + country.name
+		var marker: String = str(country.flag) + " " + str(country.name)
 		draw_string(ThemeDB.fallback_font, center + Vector2(-30, 4), marker, HORIZONTAL_ALIGNMENT_LEFT, 130, 12, Color("#10151d"))
 		if country.name == selected_country:
 			draw_arc(center, 20.0, 0.0, TAU, 32, Color("#fff1a8"), 3.0)

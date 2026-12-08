@@ -28,18 +28,39 @@ func _process(_delta: float) -> void:
 		vehicle_hud.set_speedometer(demo_vehicle.speed)
 
 func _ready() -> void:
+	# Start the player and activate a camera before generating the heavy city.
 	_build_environment()
-	_build_city()
-	_create_graphics_menu()
 	var player := PLAYER_SCENE.instantiate()
 	player.position = Vector3(0.0, 1.2, 8.0)
 	add_child(player)
 	player_ref = player
+	_ensure_game_camera(player)
+	_build_city()
+	_create_graphics_menu()
 	_create_river(player)
 	_create_tablet()
 	_load_player_data()
 	_update_balance_ui()
 	_start_business_income()
+
+func _ensure_game_camera(player: Node) -> void:
+	var player_camera := player.find_child("Camera3D", true, false) as Camera3D
+	if player_camera == null:
+		# Emergency third-person camera: prevents a blank clear-colour screen
+		# if the player controller fails before creating its own camera.
+		var pivot := Node3D.new()
+		pivot.name = "EmergencyCameraPivot"
+		pivot.position = Vector3(0.0, 1.65, 0.0)
+		player.add_child(pivot)
+		player_camera = Camera3D.new()
+		player_camera.name = "EmergencyCamera3D"
+		player_camera.position = Vector3(0.0, 0.65, 5.6)
+		pivot.add_child(player_camera)
+		player_camera.look_at(player_camera.global_position + Vector3(0.0, -0.8, -10.0))
+	player_camera.near = 0.05
+	player_camera.far = 800.0
+	player_camera.current = true
+	player_camera.make_current()
 
 func _spawn_demo_vehicle(vehicle_id: String = "bmw") -> void:
 	var selected_model := _load_vehicle_model(vehicle_id)

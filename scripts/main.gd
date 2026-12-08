@@ -42,22 +42,29 @@ func _ready() -> void:
 	_start_business_income()
 
 func _spawn_demo_vehicle(vehicle_id: String = "bmw") -> void:
-	selected_vehicle_id = vehicle_id
-	if demo_vehicle != null and is_instance_valid(demo_vehicle):
-		var selected_model := _load_vehicle_model(vehicle_id)
-		if selected_model == null:
-			return
-		demo_vehicle.global_position = Vector3(player_ref.global_position.x + 4.0, 0.0, player_ref.global_position.z + 2.0)
-		demo_vehicle.speed = 0.0
-		demo_vehicle.set_model(selected_model, 1.45 if vehicle_id == "bugatti" else 0.25)
+	var selected_model := _load_vehicle_model(vehicle_id)
+	if selected_model == null:
 		return
+
+	selected_vehicle_id = vehicle_id
+	var model_scale := 1.45 if vehicle_id == "bugatti" else 0.25
+	var spawn_position := Vector3(player_ref.global_position.x + 4.0, 0.02, player_ref.global_position.z + 2.0)
+
+	if demo_vehicle != null and is_instance_valid(demo_vehicle):
+		demo_vehicle.global_position = spawn_position
+		demo_vehicle.velocity = Vector3.ZERO
+		demo_vehicle.speed = 0.0
+		demo_vehicle.set_model(selected_model, model_scale)
+		_configure_vehicle_for_id(vehicle_id)
+		return
+
 	demo_vehicle = VEHICLE_SCRIPT.new()
 	demo_vehicle.name = "CrownDemoVehicle"
-	demo_vehicle.position = Vector3(player_ref.global_position.x + 4.0, 0.0, player_ref.global_position.z + 2.0)
+	demo_vehicle.position = spawn_position
 	add_child(demo_vehicle)
-	var vehicle_model := _load_vehicle_model(vehicle_id)
-	if vehicle_model != null:
-		demo_vehicle.set_model(vehicle_model, 1.45 if vehicle_id == "bugatti" else 0.25)
+	demo_vehicle.set_model(selected_model, model_scale)
+	_configure_vehicle_for_id(vehicle_id)
+
 	vehicle_hud = VEHICLE_HUD_SCRIPT.new()
 	var vehicle_layer := CanvasLayer.new()
 	vehicle_layer.name = "VehicleControlsLayer"
@@ -88,6 +95,26 @@ func _spawn_demo_vehicle(vehicle_id: String = "bmw") -> void:
 	add_child(enter_layer)
 	enter_layer.add_child(enter_button)
 	enter_button.pressed.connect(_enter_vehicle)
+
+
+func _configure_vehicle_for_id(vehicle_id: String) -> void:
+	if vehicle_id == "bugatti":
+		demo_vehicle.max_speed = 90.0
+		demo_vehicle.acceleration = 42.0
+		demo_vehicle.reverse_speed = 19.0
+		demo_vehicle.steering_speed = 1.62
+		demo_vehicle.drag = 4.0
+	else:
+		demo_vehicle.max_speed = 56.0
+		demo_vehicle.acceleration = 30.0
+		demo_vehicle.reverse_speed = 15.0
+		demo_vehicle.steering_speed = 1.95
+		demo_vehicle.drag = 5.0
+
+	if is_instance_valid(demo_vehicle.body_collision):
+		var collision_shape := demo_vehicle.body_collision.shape
+		if collision_shape is BoxShape3D:
+			collision_shape.size = Vector3(2.22, 1.0, 4.65) if vehicle_id == "bugatti" else Vector3(2.05, 1.0, 4.55)
 
 
 func _load_vehicle_model(vehicle_id: String) -> Node3D:
@@ -512,8 +539,8 @@ func _build_city() -> void:
 	# A connected street grid: intersections every 36 metres.
 	for road_index in range(-4, 5):
 		var coordinate := float(road_index * 36)
-		_add_box("Road_NS_%d" % road_index, Vector3(13.0, 0.12, 360.0), Vector3(coordinate, 0.04, 0.0), Color(0.075, 0.082, 0.09), false)
-		_add_box("Road_EW_%d" % road_index, Vector3(360.0, 0.12, 13.0), Vector3(0.0, 0.045, coordinate), Color(0.075, 0.082, 0.09), false)
+		_add_box("Road_NS_%d" % road_index, Vector3(13.0, 0.12, 360.0), Vector3(coordinate, 0.04, 0.0), Color(0.075, 0.082, 0.09), true)
+		_add_box("Road_EW_%d" % road_index, Vector3(360.0, 0.12, 13.0), Vector3(0.0, 0.045, coordinate), Color(0.075, 0.082, 0.09), true)
 		_add_box("Walk_NS_L_%d" % road_index, Vector3(2.2, 0.20, 360.0), Vector3(coordinate - 7.6, 0.10, 0.0), Color(0.43, 0.43, 0.40), false)
 		_add_box("Walk_NS_R_%d" % road_index, Vector3(2.2, 0.20, 360.0), Vector3(coordinate + 7.6, 0.10, 0.0), Color(0.43, 0.43, 0.40), false)
 		_add_box("Walk_EW_L_%d" % road_index, Vector3(360.0, 0.20, 2.2), Vector3(0.0, 0.10, coordinate - 7.6), Color(0.43, 0.43, 0.40), false)

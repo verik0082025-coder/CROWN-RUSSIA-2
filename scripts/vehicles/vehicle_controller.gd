@@ -18,6 +18,8 @@ var visual_root: Node3D
 var follow_camera: Camera3D
 var camera_pivot: Node3D
 var first_person_camera := false
+var vehicle_profile := "bmw"
+var wheel_animation_enabled := false
 var camera_yaw := 0.0
 var camera_pitch := -0.18
 var drifting := false
@@ -76,7 +78,14 @@ func set_model(model: Node3D, model_scale: float = 0.25, use_bmw_wheel_shader: b
 	var bounds := _get_model_bounds(model, visual_root)
 	if bounds.size.length() > 0.01:
 		model.position -= Vector3(bounds.get_center().x, bounds.position.y - 0.08, bounds.get_center().z)
-	# Wheel animation is intentionally disabled for imported vehicles.
+	wheel_animation_enabled = use_bmw_wheel_shader
+	_register_imported_wheels(model)
+	if use_bmw_wheel_shader and wheels.is_empty():
+		_register_bmw_wheel_shader(model)
+	elif not use_bmw_wheel_shader:
+		# Bugatti tyres are slightly smaller; only scale nodes explicitly named as wheel pivots.
+		for wheel in wheels:
+			wheel.scale *= 0.94
 
 func _get_model_bounds(root: Node, relative_to: Node3D) -> AABB:
 	var combined := AABB()
@@ -166,6 +175,10 @@ func set_paint(color: Color) -> void:
 			material.roughness = 0.32
 			mesh_node.material_override = material
 
+func set_vehicle_profile(vehicle_id: String) -> void:
+	vehicle_profile = vehicle_id
+	_update_camera_transform()
+
 func set_handbrake(value: bool) -> void:
 	handbrake_input = value
 
@@ -200,8 +213,11 @@ func _update_camera_transform() -> void:
 		return
 	camera_pivot.rotation = Vector3(camera_pitch, camera_yaw, 0.0)
 	if first_person_camera:
-		# Driver-eye view: slightly lower, farther back and left for a natural cockpit position.
-		camera_pivot.position = Vector3(-0.16, 1.48, -0.26)
+		# Separate cockpit framing for each imported car.
+		if vehicle_profile == "bugatti":
+			camera_pivot.position = Vector3(0.0, 1.30, -0.26)
+		else:
+			camera_pivot.position = Vector3(-0.22, 1.48, 0.02)
 		follow_camera.position = Vector3.ZERO
 		follow_camera.rotation = Vector3.ZERO
 	else:
@@ -236,7 +252,21 @@ func _physics_process(delta: float) -> void:
 		smoke.emitting = drifting
 	velocity.y -= ProjectSettings.get_setting("physics/3d/default_gravity") * delta
 	move_and_slide()
-	# Keep imported wheels static: no spin or steering animation.
+	if wheel_animation_enabled:
+		bmw_wheel_spin_angle = fposmod(bmw_wheel_spin_angle - speed * delta / 0.34, TAU)
+		for animated_material in wheel_shader_materials:
+			if is_instance_valid(animated_material):
+				animated_material.set_shader_parameter("wheel_spin", bmw_wheel_spin_angle)
+				animated_material.set_shader_parameter("steering_angle", -steering * 0.38)
+		for i in range(wheels.size()):
+			var wheel := wheels[i]
+			if not is_instance_valid(wheel):
+				continue
+			wheel_spin_angles[i] = fposmod(wheel_spin_angles[i] - speed * delta / 0.34, TAU)
+			wheel.rotation = wheel_base_rotations[i]
+			if front_wheels.has(wheel):
+				wheel.rotate_object_local(Vector3.UP, -steering * 0.38)
+			wheel.rotate_object_local(Vector3.RIGHT, wheel_spin_angles[i])
 	_update_engine_audio()
 
 func _create_engine_audio() -> void:

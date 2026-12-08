@@ -28,20 +28,22 @@ func _process(_delta: float) -> void:
 		vehicle_hud.set_speedometer(demo_vehicle.speed)
 
 func _ready() -> void:
-	# Start the player and activate a camera before generating the heavy city.
+	# Finish the first frame before starting city generation. The old code
+	# generated the entire city synchronously inside _ready(), blocking Android.
 	_build_environment()
-	var player := PLAYER_SCENE.instantiate()
+	var player := PLAYER_SCENE.instantiate() as CharacterBody3D
 	player.position = Vector3(0.0, 1.2, 8.0)
 	add_child(player)
 	player_ref = player
 	_ensure_game_camera(player)
-	_build_city()
 	_create_graphics_menu()
 	_create_river(player)
 	_create_tablet()
 	_load_player_data()
 	_update_balance_ui()
 	_start_business_income()
+	await get_tree().process_frame
+	_build_city()
 
 func _ensure_game_camera(player: Node) -> void:
 	var player_camera := player.find_child("Camera3D", true, false) as Camera3D
@@ -559,6 +561,8 @@ func _build_city() -> void:
 	ocean.material_override = ocean_material
 	ocean.position.y = -0.46
 	add_child(ocean)
+	# Let Android render the sky/player before creating hundreds of city nodes.
+	await get_tree().process_frame
 	# A connected street grid: intersections every 36 metres.
 	for road_index in range(-4, 5):
 		var coordinate := float(road_index * 36)
@@ -568,6 +572,8 @@ func _build_city() -> void:
 		_add_box("Walk_NS_R_%d" % road_index, Vector3(2.2, 0.20, 360.0), Vector3(coordinate + 7.6, 0.10, 0.0), Color(0.43, 0.43, 0.40), false)
 		_add_box("Walk_EW_L_%d" % road_index, Vector3(360.0, 0.20, 2.2), Vector3(0.0, 0.10, coordinate - 7.6), Color(0.43, 0.43, 0.40), false)
 		_add_box("Walk_EW_R_%d" % road_index, Vector3(260.0, 0.20, 2.2), Vector3(0.0, 0.10, coordinate + 7.6), Color(0.43, 0.43, 0.40), false)
+		# Spread road creation over frames instead of freezing the first screen.
+		await get_tree().process_frame
 
 	# City blocks with varied building footprints and heights.
 	var palette := [
@@ -591,12 +597,16 @@ func _build_city() -> void:
 				building_id += 1
 			_add_tree(Vector3(block_x - 11.0, 0.0, block_z - 10.0))
 			_add_tree(Vector3(block_x + 11.0, 0.0, block_z + 10.0))
+			# Each block contains several buildings and window instances.
+			await get_tree().process_frame
 
 	# Dashed lane separators on the main avenues.
 	for mark in range(-12, 13):
 		var p := float(mark * 10)
 		_add_box("LaneMarkA_%d" % mark, Vector3(0.22, 0.025, 4.0), Vector3(0.0, 0.13, p), Color(0.90, 0.84, 0.67), false)
 		_add_box("LaneMarkB_%d" % mark, Vector3(4.0, 0.025, 0.22), Vector3(p, 0.13, 0.0), Color(0.90, 0.84, 0.67), false)
+		if mark % 4 == 0:
+			await get_tree().process_frame
 
 
 func _add_building(node_name: String, dimensions: Vector3, at: Vector3, wall_color: Color, seed_value: int) -> void:

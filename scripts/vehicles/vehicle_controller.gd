@@ -45,18 +45,10 @@ func _ready() -> void:
 func _ensure_body_collision() -> void:
 	body_collision = CollisionShape3D.new()
 	body_collision.name = "VehicleCollision"
-	# Bevelled chassis collider: the sloped front/rear underside helps it ride over low curbs.
-	var shape := ConvexPolygonShape3D.new()
-	shape.points = PackedVector3Array([
-		Vector3(-1.05, -0.50, -1.78), Vector3(1.05, -0.50, -1.78),
-		Vector3(-1.05, -0.50, 1.78), Vector3(1.05, -0.50, 1.78),
-		Vector3(-1.05, 0.50, -2.30), Vector3(1.05, 0.50, -2.30),
-		Vector3(-1.05, 0.50, 2.30), Vector3(1.05, 0.50, 2.30)
-	])
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.05, 1.0, 4.55)
 	body_collision.shape = shape
-	# Keep physics collision proportional to the enlarged visual car models.
-	body_collision.scale = Vector3(1.25, 1.12, 1.25)
-	body_collision.position = Vector3(0.0, 0.56, 0.0)
+	body_collision.position = Vector3(0.0, 0.58, 0.0)
 	add_child(body_collision)
 
 func set_model(model: Node3D, model_scale: float = 0.25, use_bmw_wheel_shader: bool = true) -> void:
@@ -84,10 +76,7 @@ func set_model(model: Node3D, model_scale: float = 0.25, use_bmw_wheel_shader: b
 	var bounds := _get_model_bounds(model, visual_root)
 	if bounds.size.length() > 0.01:
 		model.position -= Vector3(bounds.get_center().x, bounds.position.y - 0.08, bounds.get_center().z)
-	_register_imported_wheels(model)
-	# The vertex shader contains BMW-specific wheel centres. Never apply it to Bugatti.
-	if wheels.is_empty() and use_bmw_wheel_shader:
-		_register_bmw_wheel_shader(model)
+	# Wheel animation is intentionally disabled for imported vehicles.
 
 func _get_model_bounds(root: Node, relative_to: Node3D) -> AABB:
 	var combined := AABB()
@@ -124,7 +113,6 @@ func _register_imported_wheels(model: Node3D) -> void:
 		wheel_base_rotations.append(wheel_node.rotation)
 		imported_wheel_flags.append(true)
 		wheel_spin_angles.append(0.0)
-		wheel_node.scale *= 1.16
 		if normalized_name.contains("front") or normalized_name.ends_with("-fl") or normalized_name.ends_with("-fr") or normalized_name.ends_with("-lf") or normalized_name.ends_with("-rf"):
 			front_wheels.append(wheel_node)
 
@@ -247,24 +235,7 @@ func _physics_process(delta: float) -> void:
 		smoke.emitting = drifting
 	velocity.y -= ProjectSettings.get_setting("physics/3d/default_gravity") * delta
 	move_and_slide()
-	bmw_wheel_spin_angle = fposmod(bmw_wheel_spin_angle - speed * delta / 0.34, TAU)
-	for animated_material in wheel_shader_materials:
-		if is_instance_valid(animated_material):
-			animated_material.set_shader_parameter("wheel_spin", bmw_wheel_spin_angle)
-			animated_material.set_shader_parameter("steering_angle", -steering * 0.38)
-	for i in range(wheels.size()):
-		var wheel := wheels[i]
-		if not is_instance_valid(wheel):
-			continue
-		wheel_spin_angles[i] = fposmod(wheel_spin_angles[i] - speed * delta / 0.34, TAU)
-		wheel.rotation = wheel_base_rotations[i]
-		if front_wheels.has(wheel):
-			wheel.rotate_object_local(Vector3.UP, -steering * 0.38)
-		if imported_wheel_flags[i]:
-			# Vehicle GLB wheel axles run across the car (local X), not vertical Z/Y.
-			wheel.rotate_object_local(Vector3.RIGHT, wheel_spin_angles[i])
-		else:
-			wheel.rotation.x += wheel_spin_angles[i]
+	# Keep imported wheels static: no spin or steering animation.
 	_update_engine_audio()
 
 func _create_engine_audio() -> void:
@@ -372,10 +343,6 @@ func _build_fallback_car() -> void:
 			wheel.rotation_degrees.z = 90.0
 			wheel.position = Vector3(x, 0.48, z)
 			visual_root.add_child(wheel)
-			wheels.append(wheel)
-			wheel_base_rotations.append(wheel.rotation)
-			imported_wheel_flags.append(false)
-			wheel_spin_angles.append(0.0)
 
 func _add_box(parent: Node3D, node_name: String, size: Vector3, at: Vector3, material: Material) -> void:
 	var mesh_node := MeshInstance3D.new()

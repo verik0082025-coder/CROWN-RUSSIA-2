@@ -121,6 +121,8 @@ func _load_vehicle_model(vehicle_id: String) -> Node3D:
 	var model_path := "res://mods/vehicles/bmw_m5_cs_f90.glb"
 	if vehicle_id == "bugatti":
 		model_path = "res://mods/vehicles/bugatti_chiron.glb"
+		if not ResourceLoader.exists(model_path):
+			model_path = "res://mods/vehicles/free_bugatti_chiron.glb"
 	if ResourceLoader.exists(model_path):
 		var resource: Resource = load(model_path)
 		if resource is PackedScene:

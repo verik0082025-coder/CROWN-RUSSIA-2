@@ -70,6 +70,11 @@ jobs:
         run: |
           mkdir -p build
           ./godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --import
+          ./godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --editor --verbose --path . --quit 2>&1 | tee godot-validation.log
+          if grep -Eq "SCRIPT ERROR|Failed to load script|Parse Error:" godot-validation.log; then
+            echo "Godot script validation failed; refusing to package a broken APK."
+            exit 1
+          fi
           ./godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --verbose --path . --export-debug Android build/CROWN-RUSSIA-2.apk
 
       - name: Upload APK

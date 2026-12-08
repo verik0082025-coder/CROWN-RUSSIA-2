@@ -122,6 +122,7 @@ func _spawn_demo_vehicle(vehicle_id: String = "bmw") -> void:
 
 
 func _configure_vehicle_for_id(vehicle_id: String) -> void:
+	demo_vehicle.set_vehicle_profile(vehicle_id)
 	if vehicle_id == "bugatti":
 		demo_vehicle.max_speed = 90.0
 		demo_vehicle.acceleration = 42.0
@@ -547,7 +548,8 @@ func _build_environment() -> void:
 
 func _build_city() -> void:
 	# Island ground, sandy shoreline and ocean beyond the city limits.
-	_add_box("Ground", Vector3(360.0, 1.0, 360.0), Vector3(0.0, -0.55, 0.0), Color(0.16, 0.24, 0.18))
+	# Ground top is aligned with road top (Y=0.10), removing the 15 cm collision step.
+	_add_box("Ground", Vector3(360.0, 1.0, 360.0), Vector3(0.0, -0.40, 0.0), Color(0.16, 0.24, 0.18))
 	_add_box("SandyShore", Vector3(420.0, 0.12, 420.0), Vector3(0.0, -0.49, 0.0), Color(0.62, 0.48, 0.31), false)
 	var ocean := MeshInstance3D.new()
 	ocean.name = "Ocean"

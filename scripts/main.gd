@@ -70,7 +70,8 @@ func _spawn_demo_vehicle(vehicle_id: String = "bmw") -> void:
 		return
 
 	selected_vehicle_id = vehicle_id
-	var model_scale := 1.45 if vehicle_id == "bugatti" else 0.25
+	# Restore full-sized vehicle proportions: enlarge both imported car models by 25%.
+	var model_scale := 1.8125 if vehicle_id == "bugatti" else 0.3125
 	var spawn_position := Vector3(player_ref.global_position.x + 4.0, 0.02, player_ref.global_position.z + 2.0)
 
 	if demo_vehicle != null and is_instance_valid(demo_vehicle):

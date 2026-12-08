@@ -77,7 +77,7 @@ func _spawn_demo_vehicle(vehicle_id: String = "bmw") -> void:
 		demo_vehicle.global_position = spawn_position
 		demo_vehicle.velocity = Vector3.ZERO
 		demo_vehicle.speed = 0.0
-		demo_vehicle.set_model(selected_model, model_scale)
+		demo_vehicle.set_model(selected_model, model_scale, vehicle_id == "bmw")
 		_configure_vehicle_for_id(vehicle_id)
 		return
 
@@ -85,7 +85,7 @@ func _spawn_demo_vehicle(vehicle_id: String = "bmw") -> void:
 	demo_vehicle.name = "CrownDemoVehicle"
 	demo_vehicle.position = spawn_position
 	add_child(demo_vehicle)
-	demo_vehicle.set_model(selected_model, model_scale)
+	demo_vehicle.set_model(selected_model, model_scale, vehicle_id == "bmw")
 	_configure_vehicle_for_id(vehicle_id)
 
 	vehicle_hud = VEHICLE_HUD_SCRIPT.new()

@@ -29,6 +29,8 @@ var front_wheels: Array[Node3D] = []
 var wheel_base_rotations: Array[Vector3] = []
 var imported_wheel_flags: Array[bool] = []
 var wheel_spin_angles: Array[float] = []
+var wheel_shader_materials: Array[ShaderMaterial] = []
+var bmw_wheel_spin_angle := 0.0
 var body_collision: CollisionShape3D
 
 func _ready() -> void:
@@ -57,6 +59,8 @@ func set_model(model: Node3D, model_scale: float = 0.25) -> void:
 	wheel_base_rotations.clear()
 	imported_wheel_flags.clear()
 	wheel_spin_angles.clear()
+	wheel_shader_materials.clear()
+	bmw_wheel_spin_angle = 0.0
 	visual_root = Node3D.new()
 	visual_root.name = "VehicleVisual"
 	add_child(visual_root)
@@ -71,6 +75,8 @@ func set_model(model: Node3D, model_scale: float = 0.25) -> void:
 	if bounds.size.length() > 0.01:
 		model.position -= Vector3(bounds.get_center().x, bounds.position.y - 0.08, bounds.get_center().z)
 	_register_imported_wheels(model)
+	if wheels.is_empty():
+		_register_bmw_wheel_shader(model)
 
 func _get_model_bounds(root: Node, relative_to: Node3D) -> AABB:
 	var combined := AABB()
@@ -115,10 +121,107 @@ func _register_imported_wheels(model: Node3D) -> void:
 		if normalized_name in ["wheel-fl", "wheel-fr", "wheel-front-left", "wheel-front-right"]:
 			front_wheels.append(wheel_node)
 
-	if wheels.size() < 4:
-		push_warning("CROWN: found only %d wheel pivots in model '%s'; expected 4 named wheel nodes" % [wheels.size(), model.name])
-	else:
+	if not wheels.is_empty():
 		print("CROWN: registered %d animated wheel pivots for %s" % [wheels.size(), model.name])
+
+
+func _register_bmw_wheel_shader(model: Node3D) -> void:
+	# The BMW GLB merges its wheel geometry into Object_20/29/66/67/76/77/78/79.
+	# This shader rotates each tyre/brake/hub vertex around the nearest wheel centre.
+	var shader_source := """
+shader_type spatial;
+render_mode cull_disabled;
+
+uniform vec4 wheel_albedo : source_color = vec4(0.04, 0.04, 0.04, 1.0);
+uniform float wheel_metallic = 0.0;
+uniform float wheel_roughness = 0.8;
+uniform float wheel_spin = 0.0;
+uniform float steering_angle = 0.0;
+
+const vec3 CENTER_0 = vec3(0.5012, 52.6928, 1.4139);
+const vec3 CENTER_1 = vec3(0.5013, 46.4984, 1.4140);
+const vec3 CENTER_2 = vec3(11.9910, 52.7684, 1.3533);
+const vec3 CENTER_3 = vec3(11.9913, 46.4438, 1.3533);
+
+void vertex() {
+	float best_distance = distance(VERTEX, CENTER_0);
+	int wheel_index = 0;
+	float d1 = distance(VERTEX, CENTER_1);
+	float d2 = distance(VERTEX, CENTER_2);
+	float d3 = distance(VERTEX, CENTER_3);
+	if (d1 < best_distance) {
+		best_distance = d1;
+		wheel_index = 1;
+	}
+	if (d2 < best_distance) {
+		best_distance = d2;
+		wheel_index = 2;
+	}
+	if (d3 < best_distance) {
+		best_distance = d3;
+		wheel_index = 3;
+	}
+	if (best_distance < 1.62) {
+		vec3 center = CENTER_0;
+		if (wheel_index == 1) {
+			center = CENTER_1;
+		} else if (wheel_index == 2) {
+			center = CENTER_2;
+		} else if (wheel_index == 3) {
+			center = CENTER_3;
+		}
+		float steer = steering_angle if wheel_index >= 2 else 0.0;
+		float cs = cos(steer);
+		float sn = sin(steer);
+		vec3 p = VERTEX - center;
+		vec3 n = NORMAL;
+		p = vec3(p.x * cs - p.y * sn, p.x * sn + p.y * cs, p.z);
+		n = vec3(n.x * cs - n.y * sn, n.x * sn + n.y * cs, n.z);
+		float cw = cos(wheel_spin);
+		float sw = sin(wheel_spin);
+		p = vec3(p.x * cw + p.z * sw, p.y, -p.x * sw + p.z * cw);
+		n = vec3(n.x * cw + n.z * sw, n.y, -n.x * sw + n.z * cw);
+		VERTEX = center + p;
+		NORMAL = normalize(n);
+	}
+}
+
+void fragment() {
+	ALBEDO = wheel_albedo.rgb;
+	METALLIC = wheel_metallic;
+	ROUGHNESS = wheel_roughness;
+}
+"""
+	var shader := Shader.new()
+	shader.code = shader_source
+	var target_names := ["Object_20", "Object_29", "Object_66", "Object_67", "Object_76", "Object_77", "Object_78", "Object_79"]
+	for target_name in target_names:
+		var node := model.find_child(target_name, true, false)
+		if not node is MeshInstance3D:
+			continue
+		var wheel_mesh := node as MeshInstance3D
+		if wheel_mesh.mesh == null or wheel_mesh.mesh.get_surface_count() == 0:
+			continue
+		var original_material := wheel_mesh.get_active_material(0)
+		var albedo := Color(0.04, 0.04, 0.04, 1.0)
+		var metallic := 0.0
+		var roughness := 0.8
+		if original_material is StandardMaterial3D:
+			albedo = original_material.albedo_color
+			metallic = original_material.metallic
+			roughness = original_material.roughness
+		var animated_material := ShaderMaterial.new()
+		animated_material.shader = shader
+		animated_material.set_shader_parameter("wheel_albedo", albedo)
+		animated_material.set_shader_parameter("wheel_metallic", metallic)
+		animated_material.set_shader_parameter("wheel_roughness", roughness)
+		wheel_mesh.material_override = animated_material
+		wheel_shader_materials.append(animated_material)
+
+	if not wheel_shader_materials.is_empty():
+		print("CROWN: enabled vertex wheel animation on %d BMW mesh parts" % wheel_shader_materials.size())
+	else:
+		push_warning("CROWN: could not find BMW wheel meshes for animation")
 
 func set_paint(color: Color) -> void:
 	paint_color = color
@@ -202,6 +305,11 @@ func _physics_process(delta: float) -> void:
 		smoke.emitting = drifting
 	velocity.y -= ProjectSettings.get_setting("physics/3d/default_gravity") * delta
 	move_and_slide()
+	bmw_wheel_spin_angle = fposmod(bmw_wheel_spin_angle - speed * delta / 0.34, TAU)
+	for animated_material in wheel_shader_materials:
+		if is_instance_valid(animated_material):
+			animated_material.set_shader_parameter("wheel_spin", bmw_wheel_spin_angle)
+			animated_material.set_shader_parameter("steering_angle", -steering * 0.38)
 	for i in range(wheels.size()):
 		var wheel := wheels[i]
 		if not is_instance_valid(wheel):

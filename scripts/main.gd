@@ -135,7 +135,7 @@ func _configure_vehicle_for_id(vehicle_id: String) -> void:
 		demo_vehicle.drag = 5.0
 
 	if is_instance_valid(demo_vehicle.body_collision):
-		var collision_shape := demo_vehicle.body_collision.shape
+		var collision_shape: Shape3D = demo_vehicle.body_collision.shape
 		if collision_shape is BoxShape3D:
 			collision_shape.size = Vector3(2.22, 1.0, 4.65) if vehicle_id == "bugatti" else Vector3(2.05, 1.0, 4.55)
 

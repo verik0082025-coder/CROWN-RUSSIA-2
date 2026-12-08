@@ -5,6 +5,7 @@ const VEHICLE_SCRIPT = preload("res://scripts/vehicles/vehicle_controller.gd")
 const VEHICLE_HUD_SCRIPT = preload("res://scripts/vehicles/vehicle_hud.gd")
 
 var demo_vehicle
+var selected_vehicle_id := "bmw"
 var vehicle_hud: Control
 var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
@@ -40,27 +41,25 @@ func _ready() -> void:
 	_update_balance_ui()
 	_start_business_income()
 
-func _spawn_demo_vehicle() -> void:
+func _spawn_demo_vehicle(vehicle_id: String = "bmw") -> void:
+	selected_vehicle_id = vehicle_id
 	if demo_vehicle != null and is_instance_valid(demo_vehicle):
-		demo_vehicle.global_position = Vector3(player_ref.global_position.x + 4.0, -0.05, player_ref.global_position.z + 2.0)
+		demo_vehicle.global_position = Vector3(player_ref.global_position.x + 4.0, 0.0, player_ref.global_position.z + 2.0)
 		demo_vehicle.speed = 0.0
+		if demo_vehicle.visual_root != null:
+			demo_vehicle.visual_root.queue_free()
+			demo_vehicle.visual_root = null
+		var selected_model := _load_vehicle_model(vehicle_id)
+		if selected_model != null:
+			demo_vehicle.set_model(selected_model, 1.45 if vehicle_id == "bugatti" else 0.25)
 		return
 	demo_vehicle = VEHICLE_SCRIPT.new()
 	demo_vehicle.name = "CrownDemoVehicle"
-	demo_vehicle.position = Vector3(player_ref.global_position.x + 4.0, -0.05, player_ref.global_position.z + 2.0)
+	demo_vehicle.position = Vector3(player_ref.global_position.x + 4.0, 0.0, player_ref.global_position.z + 2.0)
 	add_child(demo_vehicle)
-	# Prefer the bundled BMW M5 CS model; fall back to an installed vehicle mod.
-	var bmw_path := "res://mods/vehicles/bmw_m5_cs_f90.glb"
-	var bmw_resource: Resource = load(bmw_path) if ResourceLoader.exists(bmw_path) else null
-	var bmw_model: Node3D = bmw_resource.instantiate() if bmw_resource is PackedScene else null
-	if bmw_model != null:
-		demo_vehicle.set_model(bmw_model)
-	else:
-		var catalog: Array[Dictionary] = ModManager.get_vehicle_catalog()
-		if not catalog.is_empty():
-			var model := ModManager.load_vehicle_model(catalog[0])
-			if model != null:
-				demo_vehicle.set_model(model)
+	var vehicle_model := _load_vehicle_model(vehicle_id)
+	if vehicle_model != null:
+		demo_vehicle.set_model(vehicle_model, 1.45 if vehicle_id == "bugatti" else 0.25)
 	vehicle_hud = VEHICLE_HUD_SCRIPT.new()
 	var vehicle_layer := CanvasLayer.new()
 	vehicle_layer.name = "VehicleControlsLayer"
@@ -91,6 +90,25 @@ func _spawn_demo_vehicle() -> void:
 	add_child(enter_layer)
 	enter_layer.add_child(enter_button)
 	enter_button.pressed.connect(_enter_vehicle)
+
+
+func _load_vehicle_model(vehicle_id: String) -> Node3D:
+	var model_path := "res://mods/vehicles/bmw_m5_cs_f90.glb"
+	if vehicle_id == "bugatti":
+		model_path = "res://mods/vehicles/bugatti_chiron.glb"
+	if ResourceLoader.exists(model_path):
+		var resource: Resource = load(model_path)
+		if resource is PackedScene:
+			return (resource as PackedScene).instantiate() as Node3D
+		push_warning("CROWN: vehicle model resource is not a PackedScene: " + model_path)
+		return null
+	if vehicle_id == "bugatti":
+		push_warning("CROWN: Bugatti model missing. Add mods/vehicles/bugatti_chiron.glb")
+		return null
+	var catalog: Array[Dictionary] = ModManager.get_vehicle_catalog()
+	if not catalog.is_empty():
+		return ModManager.load_vehicle_model(catalog[0])
+	return null
 
 func _enter_vehicle() -> void:
 	if demo_vehicle == null:
@@ -321,7 +339,8 @@ func _build_tablet_home() -> void:
 	balance_label = Label.new()
 	balance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(balance_label)
-	_add_tablet_button(box, "АВТОПАРК • BMW M5 CS", _tablet_spawn_bmw)
+	_add_tablet_button(box, "ГАРАЖ • BMW M5 CS", func(): _tablet_select_vehicle("bmw"))
+	_add_tablet_button(box, "ГАРАЖ • BUGATTI CHIRON", func(): _tablet_select_vehicle("bugatti"))
 	_add_tablet_button(box, "БИЗНЕСЫ", _open_businesses)
 	_add_tablet_button(box, "СТРОИТЕЛЬСТВО", _open_builder)
 	_add_tablet_button(box, "ПРОФИЛЬ", _open_profile)
@@ -336,9 +355,9 @@ func _add_tablet_button(parent: VBoxContainer, caption: String, action: Callable
 	button.pressed.connect(action)
 	parent.add_child(button)
 
-func _tablet_spawn_bmw() -> void:
+func _tablet_select_vehicle(vehicle_id: String) -> void:
 	tablet_panel.visible = false
-	_spawn_demo_vehicle()
+	_spawn_demo_vehicle(vehicle_id)
 
 func _open_businesses() -> void:
 	var box := _clear_tablet()

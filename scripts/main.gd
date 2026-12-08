@@ -44,14 +44,12 @@ func _ready() -> void:
 func _spawn_demo_vehicle(vehicle_id: String = "bmw") -> void:
 	selected_vehicle_id = vehicle_id
 	if demo_vehicle != null and is_instance_valid(demo_vehicle):
+		var selected_model := _load_vehicle_model(vehicle_id)
+		if selected_model == null:
+			return
 		demo_vehicle.global_position = Vector3(player_ref.global_position.x + 4.0, 0.0, player_ref.global_position.z + 2.0)
 		demo_vehicle.speed = 0.0
-		if demo_vehicle.visual_root != null:
-			demo_vehicle.visual_root.queue_free()
-			demo_vehicle.visual_root = null
-		var selected_model := _load_vehicle_model(vehicle_id)
-		if selected_model != null:
-			demo_vehicle.set_model(selected_model, 1.45 if vehicle_id == "bugatti" else 0.25)
+		demo_vehicle.set_model(selected_model, 1.45 if vehicle_id == "bugatti" else 0.25)
 		return
 	demo_vehicle = VEHICLE_SCRIPT.new()
 	demo_vehicle.name = "CrownDemoVehicle"

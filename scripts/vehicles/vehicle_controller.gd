@@ -200,7 +200,8 @@ func _update_camera_transform() -> void:
 		return
 	camera_pivot.rotation = Vector3(camera_pitch, camera_yaw, 0.0)
 	if first_person_camera:
-		camera_pivot.position = Vector3(0.0, 1.48, -0.48)
+		# Driver-eye view: slightly lower, farther back and left for a natural cockpit position.
+		camera_pivot.position = Vector3(-0.16, 1.48, -0.26)
 		follow_camera.position = Vector3.ZERO
 		follow_camera.rotation = Vector3.ZERO
 	else:

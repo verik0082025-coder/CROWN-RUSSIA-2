@@ -94,21 +94,31 @@ func _get_model_bounds(root: Node, relative_to: Node3D) -> AABB:
 
 
 func _register_imported_wheels(model: Node3D) -> void:
-	for node in model.find_children("*", "Node3D", true, false):
+	var wheel_names := [
+		"wheel-fl", "wheel-fr", "wheel-bl", "wheel-br",
+		"wheel-lf", "wheel-rf", "wheel-lr", "wheel-rr",
+		"wheel-front-left", "wheel-front-right",
+		"wheel-back-left", "wheel-back-right",
+		"wheel-rear-left", "wheel-rear-right"
+	]
+	for node in model.find_children("*", "", true, false):
+		if not node is Node3D:
+			continue
 		var wheel_node := node as Node3D
-		if wheel_node == null:
-			continue
-		var wheel_name := wheel_node.name.to_lower()
-		if not wheel_name.begins_with("wheel-"):
-			continue
-		if not (wheel_name.contains("-fl") or wheel_name.contains("-fr") or wheel_name.contains("-bl") or wheel_name.contains("-br")):
+		var normalized_name := wheel_node.name.to_lower().replace("_", "-").replace(" ", "-")
+		if not wheel_names.has(normalized_name):
 			continue
 		wheels.append(wheel_node)
 		wheel_base_rotations.append(wheel_node.rotation)
 		imported_wheel_flags.append(true)
 		wheel_spin_angles.append(0.0)
-		if wheel_name.contains("-fl") or wheel_name.contains("-fr"):
+		if normalized_name in ["wheel-fl", "wheel-fr", "wheel-front-left", "wheel-front-right"]:
 			front_wheels.append(wheel_node)
+
+	if wheels.size() < 4:
+		push_warning("CROWN: found only %d wheel pivots in model '%s'; expected 4 named wheel nodes" % [wheels.size(), model.name])
+	else:
+		print("CROWN: registered %d animated wheel pivots for %s" % [wheels.size(), model.name])
 
 func set_paint(color: Color) -> void:
 	paint_color = color
@@ -199,9 +209,10 @@ func _physics_process(delta: float) -> void:
 		wheel_spin_angles[i] = fposmod(wheel_spin_angles[i] - speed * delta / 0.34, TAU)
 		wheel.rotation = wheel_base_rotations[i]
 		if front_wheels.has(wheel):
-			wheel.rotation.y -= steering * 0.38
+			wheel.rotate_object_local(Vector3.UP, -steering * 0.38)
 		if imported_wheel_flags[i]:
-			wheel.rotation.z += wheel_spin_angles[i]
+			# GLB wheel pivots use their local Z axis as the axle.
+			wheel.rotate_object_local(Vector3.FORWARD, wheel_spin_angles[i])
 		else:
 			wheel.rotation.x += wheel_spin_angles[i]
 	_update_engine_audio()

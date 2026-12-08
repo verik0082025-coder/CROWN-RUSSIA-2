@@ -43,7 +43,7 @@ func _ready() -> void:
 	_update_balance_ui()
 	_start_business_income()
 	await get_tree().process_frame
-	_build_city()
+	await _build_city()
 
 func _ensure_game_camera(player: Node) -> void:
 	var player_camera := player.find_child("Camera3D", true, false) as Camera3D

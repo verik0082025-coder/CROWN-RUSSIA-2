@@ -230,6 +230,8 @@ func _create_camera() -> void:
 	add_child(camera_pivot)
 	camera = Camera3D.new()
 	camera.position = Vector3(0.0, 0.55, 4.2)
-	camera.current = true
 	camera_pivot.add_child(camera)
-	camera.look_at(Vector3(0.0, 1.25, -2.0))
+	camera.look_at(camera.global_position + Vector3(0.0, -0.8, -8.0))
+	# Make the camera active only after it has entered the SceneTree.
+	camera.current = true
+	camera.make_current()

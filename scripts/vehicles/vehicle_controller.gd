@@ -54,6 +54,8 @@ func _ensure_body_collision() -> void:
 		Vector3(-1.05, 0.50, 2.30), Vector3(1.05, 0.50, 2.30)
 	])
 	body_collision.shape = shape
+	# Keep physics collision proportional to the enlarged visual car models.
+	body_collision.scale = Vector3(1.25, 1.12, 1.25)
 	body_collision.position = Vector3(0.0, 0.56, 0.0)
 	add_child(body_collision)
 

@@ -51,7 +51,7 @@ func _ensure_body_collision() -> void:
 	body_collision.position = Vector3(0.0, 0.58, 0.0)
 	add_child(body_collision)
 
-func set_model(model: Node3D, model_scale: float = 0.25) -> void:
+func set_model(model: Node3D, model_scale: float = 0.25, use_bmw_wheel_shader: bool = true) -> void:
 	if model == null:
 		return
 	if visual_root != null:
@@ -77,7 +77,8 @@ func set_model(model: Node3D, model_scale: float = 0.25) -> void:
 	if bounds.size.length() > 0.01:
 		model.position -= Vector3(bounds.get_center().x, bounds.position.y - 0.08, bounds.get_center().z)
 	_register_imported_wheels(model)
-	if wheels.is_empty():
+	# The vertex shader contains BMW-specific wheel centres. Never apply it to Bugatti.
+	if wheels.is_empty() and use_bmw_wheel_shader:
 		_register_bmw_wheel_shader(model)
 
 func _get_model_bounds(root: Node, relative_to: Node3D) -> AABB:
@@ -102,25 +103,21 @@ func _get_model_bounds(root: Node, relative_to: Node3D) -> AABB:
 
 
 func _register_imported_wheels(model: Node3D) -> void:
-	var wheel_names := [
-		"wheel-fl", "wheel-fr", "wheel-bl", "wheel-br",
-		"wheel-lf", "wheel-rf", "wheel-lr", "wheel-rr",
-		"wheel-front-left", "wheel-front-right",
-		"wheel-back-left", "wheel-back-right",
-		"wheel-rear-left", "wheel-rear-right"
-	]
 	for node in model.find_children("*", "", true, false):
 		if not node is Node3D:
 			continue
 		var wheel_node := node as Node3D
 		var normalized_name := wheel_node.name.to_lower().replace("_", "-").replace(" ", "-")
-		if not wheel_names.has(normalized_name):
+		var has_wheel_token := normalized_name.contains("wheel") or normalized_name.contains("tire") or normalized_name.contains("tyre")
+		var has_position_token := normalized_name.contains("front") or normalized_name.contains("rear") or normalized_name.contains("back") or normalized_name.ends_with("-fl") or normalized_name.ends_with("-fr") or normalized_name.ends_with("-bl") or normalized_name.ends_with("-br") or normalized_name.ends_with("-lf") or normalized_name.ends_with("-rf") or normalized_name.ends_with("-lr") or normalized_name.ends_with("-rr")
+		if not has_wheel_token or not has_position_token:
 			continue
 		wheels.append(wheel_node)
 		wheel_base_rotations.append(wheel_node.rotation)
 		imported_wheel_flags.append(true)
 		wheel_spin_angles.append(0.0)
-		if normalized_name in ["wheel-fl", "wheel-fr", "wheel-front-left", "wheel-front-right"]:
+		wheel_node.scale *= 1.16
+		if normalized_name.contains("front") or normalized_name.ends_with("-fl") or normalized_name.ends_with("-fr") or normalized_name.ends_with("-lf") or normalized_name.ends_with("-rf"):
 			front_wheels.append(wheel_node)
 
 	if not wheels.is_empty():
@@ -256,8 +253,8 @@ func _physics_process(delta: float) -> void:
 		if front_wheels.has(wheel):
 			wheel.rotate_object_local(Vector3.UP, -steering * 0.38)
 		if imported_wheel_flags[i]:
-			# GLB wheel pivots use their local Z axis as the axle.
-			wheel.rotate_object_local(Vector3.FORWARD, wheel_spin_angles[i])
+			# Vehicle GLB wheel axles run across the car (local X), not vertical Z/Y.
+			wheel.rotate_object_local(Vector3.RIGHT, wheel_spin_angles[i])
 		else:
 			wheel.rotation.x += wheel_spin_angles[i]
 	_update_engine_audio()

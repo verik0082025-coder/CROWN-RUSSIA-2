@@ -11,6 +11,16 @@ var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
 var graphics_panel: PanelContainer
 var graphics_far_distance := 350.0
+var grass_locations: Array[Vector3] = []
+var grass_field: MultiMeshInstance3D
+var cloud_layer: MeshInstance3D
+var grass_shader_material: ShaderMaterial
+var cloud_shader_material: ShaderMaterial
+var ocean_shader_material: ShaderMaterial
+var river_shader_material: ShaderMaterial
+var wet_road_shader_material: ShaderMaterial
+var shader_environment: Environment
+var grass_wind_enabled := true
 var player_ref: CharacterBody3D
 var tablet_panel: PanelContainer
 var balance_label: Label
@@ -31,6 +41,8 @@ func _ready() -> void:
 	# Finish the first frame before starting city generation. The old code
 	# generated the entire city synchronously inside _ready(), blocking Android.
 	_build_environment()
+	_initialize_shader_materials()
+	_create_cloud_layer()
 	var player := PLAYER_SCENE.instantiate() as CharacterBody3D
 	player.position = Vector3(0.0, 1.2, 8.0)
 	add_child(player)
@@ -497,12 +509,7 @@ func _create_river(player: CharacterBody3D) -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(19.0, 228.0)
 	water.mesh = plane
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.025, 0.30, 0.42, 0.84)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.metallic = 0.32
-	material.roughness = 0.18
-	water.material_override = material
+	water.material_override = river_shader_material
 	water.position = Vector3(130.0, 0.12, 0.0)
 	add_child(water)
 	var river := Area3D.new()
@@ -523,6 +530,7 @@ func _create_river(player: CharacterBody3D) -> void:
 func _build_environment() -> void:
 	world_environment = WorldEnvironment.new()
 	var environment := Environment.new()
+	shader_environment = environment
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
@@ -556,12 +564,7 @@ func _build_city() -> void:
 	var ocean_mesh := PlaneMesh.new()
 	ocean_mesh.size = Vector2(1800.0, 1800.0)
 	ocean.mesh = ocean_mesh
-	var ocean_material := StandardMaterial3D.new()
-	ocean_material.albedo_color = Color(0.025, 0.20, 0.29)
-	ocean_material.metallic = 0.28
-	ocean_material.roughness = 0.22
-	ocean_material.uv1_scale = Vector3(24.0, 24.0, 1.0)
-	ocean.material_override = ocean_material
+	ocean.material_override = ocean_shader_material
 	ocean.position.y = -0.46
 	add_child(ocean)
 	# Let Android render the sky/player before creating hundreds of city nodes.
@@ -610,6 +613,7 @@ func _build_city() -> void:
 		_add_box("LaneMarkB_%d" % mark, Vector3(4.0, 0.025, 0.22), Vector3(p, 0.13, 0.0), Color(0.90, 0.84, 0.67), false)
 		if mark % 4 == 0:
 			await get_tree().process_frame
+	_create_grass_field()
 
 
 func _add_building(node_name: String, dimensions: Vector3, at: Vector3, wall_color: Color, seed_value: int) -> void:
@@ -664,6 +668,65 @@ func _add_building(node_name: String, dimensions: Vector3, at: Vector3, wall_col
 	windows.position = at
 	add_child(windows)
 
+func _initialize_shader_materials() -> void:
+	grass_shader_material = ShaderMaterial.new()
+	grass_shader_material.shader = load("res://shaders/grass_wind.gdshader") as Shader
+	cloud_shader_material = ShaderMaterial.new()
+	cloud_shader_material.shader = load("res://shaders/soft_clouds.gdshader") as Shader
+	ocean_shader_material = ShaderMaterial.new()
+	ocean_shader_material.shader = load("res://shaders/animated_water.gdshader") as Shader
+	ocean_shader_material.set_shader_parameter("water_color", Color(0.025, 0.20, 0.29, 0.94))
+	river_shader_material = ShaderMaterial.new()
+	river_shader_material.shader = load("res://shaders/animated_water.gdshader") as Shader
+	river_shader_material.set_shader_parameter("water_color", Color(0.025, 0.30, 0.42, 0.88))
+	wet_road_shader_material = ShaderMaterial.new()
+	wet_road_shader_material.shader = load("res://shaders/wet_asphalt.gdshader") as Shader
+	wet_road_shader_material.set_shader_parameter("effect_strength", 0.0)
+
+
+func _create_cloud_layer() -> void:
+	cloud_layer = MeshInstance3D.new()
+	cloud_layer.name = "AnimatedCloudLayer"
+	var cloud_mesh := PlaneMesh.new()
+	cloud_mesh.size = Vector2(1200.0, 1200.0)
+	cloud_layer.mesh = cloud_mesh
+	cloud_layer.material_override = cloud_shader_material
+	cloud_layer.position = Vector3(0.0, 78.0, 0.0)
+	cloud_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(cloud_layer)
+
+
+func _create_grass_field() -> void:
+	if grass_locations.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 827361
+	var blade_mesh := QuadMesh.new()
+	blade_mesh.size = Vector2(0.22, 0.92)
+	var transforms: Array[Transform3D] = []
+	for patch in grass_locations:
+		for blade_index in range(12):
+			var angle := rng.randf_range(0.0, TAU)
+			var radius := rng.randf_range(0.25, 2.0)
+			var scale_height := rng.randf_range(0.72, 1.22)
+			var offset := Vector3(cos(angle) * radius, 0.46 * scale_height, sin(angle) * radius)
+			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(1.0, scale_height, 1.0))
+			transforms.append(Transform3D(basis, patch + offset))
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = blade_mesh
+	multimesh.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		multimesh.set_instance_transform(i, transforms[i])
+	grass_field = MultiMeshInstance3D.new()
+	grass_field.name = "WindAnimatedGrass"
+	grass_field.multimesh = multimesh
+	grass_field.material_override = grass_shader_material
+	grass_field.visible = grass_wind_enabled
+	grass_field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(grass_field)
+
+
 func _create_graphics_menu() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "GraphicsSettingsLayer"
@@ -680,18 +743,25 @@ func _create_graphics_menu() -> void:
 	graphics_panel = PanelContainer.new()
 	graphics_panel.anchor_left = 1.0
 	graphics_panel.anchor_right = 1.0
-	graphics_panel.offset_left = -250.0
+	graphics_panel.offset_left = -340.0
 	graphics_panel.offset_right = -16.0
 	graphics_panel.offset_top = 66.0
-	graphics_panel.offset_bottom = 220.0
+	graphics_panel.offset_bottom = 535.0
 	graphics_panel.visible = false
 	layer.add_child(graphics_panel)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	graphics_panel.add_child(scroll)
 	var layout := VBoxContainer.new()
-	graphics_panel.add_child(layout)
+	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(layout)
 	var title := Label.new()
 	title.text = "НАСТРОЙКИ ГРАФИКИ"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	layout.add_child(title)
+	var quality_label := Label.new()
+	quality_label.text = "КАЧЕСТВО"
+	layout.add_child(quality_label)
 	var preset := OptionButton.new()
 	preset.add_item("Низкая", 0)
 	preset.add_item("Средняя", 1)
@@ -700,20 +770,71 @@ func _create_graphics_menu() -> void:
 	preset.selected = 1
 	preset.item_selected.connect(_apply_graphics_preset)
 	layout.add_child(preset)
+	var shader_title := Label.new()
+	shader_title.text = "ШЕЙДЕРЫ И ЭФФЕКТЫ"
+	shader_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	layout.add_child(shader_title)
+	_add_shader_toggle(layout, "Трава колышется на ветру", "grass", true)
+	_add_shader_toggle(layout, "Движущиеся облака", "clouds", true)
+	_add_shader_toggle(layout, "Волны и рябь на воде", "water", true)
+	_add_shader_toggle(layout, "Мокрый асфальт и блики", "wet_roads", false)
+	_add_shader_toggle(layout, "Свечение солнца и окон", "glow", false)
+	_add_shader_toggle(layout, "Атмосферная дымка", "fog", false)
 	open_button.pressed.connect(func(): graphics_panel.visible = not graphics_panel.visible)
 	_apply_graphics_preset(1)
+
+
+func _add_shader_toggle(parent: VBoxContainer, caption: String, effect_name: String, default_value: bool) -> void:
+	var toggle := CheckBox.new()
+	toggle.text = caption
+	toggle.button_pressed = default_value
+	toggle.toggled.connect(_set_shader_effect.bind(effect_name))
+	parent.add_child(toggle)
+	_set_shader_effect(default_value, effect_name)
+
+
+func _set_shader_effect(enabled: bool, effect_name: String) -> void:
+	match effect_name:
+		"grass":
+			grass_wind_enabled = enabled
+			if is_instance_valid(grass_field):
+				grass_field.visible = enabled
+		"clouds":
+			if is_instance_valid(cloud_layer):
+				cloud_layer.visible = enabled
+		"water":
+			if is_instance_valid(ocean_shader_material):
+				ocean_shader_material.set_shader_parameter("effect_strength", 1.0 if enabled else 0.0)
+			if is_instance_valid(river_shader_material):
+				river_shader_material.set_shader_parameter("effect_strength", 1.0 if enabled else 0.0)
+		"wet_roads":
+			if is_instance_valid(wet_road_shader_material):
+				wet_road_shader_material.set_shader_parameter("effect_strength", 1.0 if enabled else 0.0)
+		"glow":
+			if is_instance_valid(shader_environment):
+				shader_environment.glow_enabled = enabled
+				shader_environment.glow_intensity = 0.62
+				shader_environment.glow_bloom = 0.10
+		"fog":
+			if is_instance_valid(shader_environment):
+				shader_environment.fog_enabled = enabled
+				shader_environment.fog_density = 0.0014
+				shader_environment.fog_light_color = Color(0.88, 0.58, 0.43)
+
 
 func _apply_graphics_preset(index: int) -> void:
 	var shadow_enabled := index >= 1
 	sun_light.shadow_enabled = shadow_enabled
 	sun_light.directional_shadow_max_distance = [45.0, 90.0, 150.0, 220.0][index]
-	world_environment.environment.ambient_light_energy = [0.55, 0.8, 1.0, 1.2][index]
+	shader_environment.ambient_light_energy = [0.55, 0.8, 1.0, 1.2][index]
 	graphics_far_distance = [180.0, 350.0, 550.0, 800.0][index]
 	for node in get_tree().root.find_children("*", "Camera3D", true, false):
 		if node is Camera3D:
 			node.far = graphics_far_distance
 
+
 func _add_tree(at: Vector3) -> void:
+	grass_locations.append(at)
 	var trunk := _make_cylinder(0.35, 3.0, Color(0.28, 0.18, 0.12))
 	trunk.position = at + Vector3(0.0, 1.5, 0.0)
 	add_child(trunk)
@@ -756,9 +877,12 @@ func _add_box(node_name: String, box_size: Vector3, box_position: Vector3, color
 	var mesh := BoxMesh.new()
 	mesh.size = box_size
 	mesh_instance.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	mesh_instance.material_override = material
+	if node_name.begins_with("Road_"):
+		mesh_instance.material_override = wet_road_shader_material
+	else:
+		var material := StandardMaterial3D.new()
+		material.albedo_color = color
+		mesh_instance.material_override = material
 	parent.add_child(mesh_instance)
 	parent.name = node_name
 	parent.position = box_position

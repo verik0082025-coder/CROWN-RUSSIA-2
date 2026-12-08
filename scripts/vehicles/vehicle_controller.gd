@@ -45,10 +45,16 @@ func _ready() -> void:
 func _ensure_body_collision() -> void:
 	body_collision = CollisionShape3D.new()
 	body_collision.name = "VehicleCollision"
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.05, 1.0, 4.55)
+	# Bevelled chassis collider: the sloped front/rear underside helps it ride over low curbs.
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = PackedVector3Array([
+		Vector3(-1.05, -0.50, -1.78), Vector3(1.05, -0.50, -1.78),
+		Vector3(-1.05, -0.50, 1.78), Vector3(1.05, -0.50, 1.78),
+		Vector3(-1.05, 0.50, -2.30), Vector3(1.05, 0.50, -2.30),
+		Vector3(-1.05, 0.50, 2.30), Vector3(1.05, 0.50, 2.30)
+	])
 	body_collision.shape = shape
-	body_collision.position = Vector3(0.0, 0.58, 0.0)
+	body_collision.position = Vector3(0.0, 0.56, 0.0)
 	add_child(body_collision)
 
 func set_model(model: Node3D, model_scale: float = 0.25, use_bmw_wheel_shader: bool = true) -> void:

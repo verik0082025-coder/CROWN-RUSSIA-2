@@ -25,6 +25,9 @@ var engine_player: AudioStreamPlayer3D
 var engine_playback: AudioStreamGeneratorPlayback
 var engine_phase := 0.0
 var wheels: Array[Node3D] = []
+var front_wheels: Array[Node3D] = []
+var wheel_base_rotations: Array[Vector3] = []
+var imported_wheel_flags: Array[bool] = []
 var body_collision: CollisionShape3D
 
 func _ready() -> void:
@@ -43,25 +46,29 @@ func _ensure_body_collision() -> void:
 	body_collision.position = Vector3(0.0, 0.58, 0.0)
 	add_child(body_collision)
 
-func set_model(model: Node3D) -> void:
+func set_model(model: Node3D, model_scale: float = 0.25) -> void:
 	if model == null:
 		return
 	if visual_root != null:
 		visual_root.queue_free()
 	wheels.clear()
+	front_wheels.clear()
+	wheel_base_rotations.clear()
+	imported_wheel_flags.clear()
 	visual_root = Node3D.new()
 	visual_root.name = "VehicleVisual"
 	add_child(visual_root)
 
 	# Imported BMW geometry is rotated to face the vehicle's -Z forward axis.
 	model.rotation = Vector3(0.0, PI * 0.5, 0.0)
-	model.scale = Vector3.ONE * 0.25
+	model.scale = Vector3.ONE * model_scale
 	visual_root.add_child(model)
 
 	# Recenter the imported mesh and put its lowest point just above the road.
 	var bounds := _get_model_bounds(model, visual_root)
 	if bounds.size.length() > 0.01:
 		model.position -= Vector3(bounds.get_center().x, bounds.position.y - 0.08, bounds.get_center().z)
+	_register_imported_wheels(model)
 
 func _get_model_bounds(root: Node, relative_to: Node3D) -> AABB:
 	var combined := AABB()
@@ -82,6 +89,23 @@ func _get_model_bounds(root: Node, relative_to: Node3D) -> AABB:
 					else:
 						combined = combined.expand(point)
 	return combined
+
+
+func _register_imported_wheels(model: Node3D) -> void:
+	for node in model.find_children("*", "Node3D", true, false):
+		var wheel_node := node as Node3D
+		if wheel_node == null:
+			continue
+		var wheel_name := wheel_node.name.to_lower()
+		if not wheel_name.begins_with("wheel-"):
+			continue
+		if not (wheel_name.contains("-fl") or wheel_name.contains("-fr") or wheel_name.contains("-bl") or wheel_name.contains("-br")):
+			continue
+		wheels.append(wheel_node)
+		wheel_base_rotations.append(wheel_node.rotation)
+		imported_wheel_flags.append(true)
+		if wheel_name.contains("-fl") or wheel_name.contains("-fr"):
+			front_wheels.append(wheel_node)
 
 func set_paint(color: Color) -> void:
 	paint_color = color
@@ -165,9 +189,18 @@ func _physics_process(delta: float) -> void:
 		smoke.emitting = drifting
 	velocity.y -= ProjectSettings.get_setting("physics/3d/default_gravity") * delta
 	move_and_slide()
-	for wheel in wheels:
-		if is_instance_valid(wheel):
-			wheel.rotate_x(-speed * delta / 0.34)
+	for i in range(wheels.size()):
+		var wheel := wheels[i]
+		if not is_instance_valid(wheel):
+			continue
+		wheel.rotation = wheel_base_rotations[i]
+		if front_wheels.has(wheel):
+			wheel.rotate_y(-steering * 0.38)
+		var spin := -speed * delta / 0.34
+		if imported_wheel_flags[i]:
+			wheel.rotate_z(spin)
+		else:
+			wheel.rotate_x(spin)
 	_update_engine_audio()
 
 func _create_engine_audio() -> void:
@@ -276,6 +309,8 @@ func _build_fallback_car() -> void:
 			wheel.position = Vector3(x, 0.48, z)
 			visual_root.add_child(wheel)
 			wheels.append(wheel)
+			wheel_base_rotations.append(wheel.rotation)
+			imported_wheel_flags.append(false)
 
 func _add_box(parent: Node3D, node_name: String, size: Vector3, at: Vector3, material: Material) -> void:
 	var mesh_node := MeshInstance3D.new()

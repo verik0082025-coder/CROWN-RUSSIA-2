@@ -39,7 +39,7 @@ if (best_distance < 1.62) {
 	} else if (wheel_index == 3) {
 		center = CENTER_3;
 	}
-	float steer = wheel_index >= 2 ? steering_angle : 0.0;
+	float steer = (wheel_index == 0 || wheel_index == 2) ? steering_angle : 0.0;
 	float cs = cos(steer);
 	float sn = sin(steer);
 	vec3 p = VERTEX - center;

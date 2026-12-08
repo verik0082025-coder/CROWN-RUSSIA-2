@@ -28,6 +28,7 @@ var wheels: Array[Node3D] = []
 var front_wheels: Array[Node3D] = []
 var wheel_base_rotations: Array[Vector3] = []
 var imported_wheel_flags: Array[bool] = []
+var wheel_spin_angles: Array[float] = []
 var body_collision: CollisionShape3D
 
 func _ready() -> void:
@@ -55,6 +56,7 @@ func set_model(model: Node3D, model_scale: float = 0.25) -> void:
 	front_wheels.clear()
 	wheel_base_rotations.clear()
 	imported_wheel_flags.clear()
+	wheel_spin_angles.clear()
 	visual_root = Node3D.new()
 	visual_root.name = "VehicleVisual"
 	add_child(visual_root)
@@ -104,6 +106,7 @@ func _register_imported_wheels(model: Node3D) -> void:
 		wheels.append(wheel_node)
 		wheel_base_rotations.append(wheel_node.rotation)
 		imported_wheel_flags.append(true)
+		wheel_spin_angles.append(0.0)
 		if wheel_name.contains("-fl") or wheel_name.contains("-fr"):
 			front_wheels.append(wheel_node)
 
@@ -193,14 +196,14 @@ func _physics_process(delta: float) -> void:
 		var wheel := wheels[i]
 		if not is_instance_valid(wheel):
 			continue
+		wheel_spin_angles[i] = fposmod(wheel_spin_angles[i] - speed * delta / 0.34, TAU)
 		wheel.rotation = wheel_base_rotations[i]
 		if front_wheels.has(wheel):
-			wheel.rotate_y(-steering * 0.38)
-		var spin := -speed * delta / 0.34
+			wheel.rotation.y -= steering * 0.38
 		if imported_wheel_flags[i]:
-			wheel.rotate_z(spin)
+			wheel.rotation.z += wheel_spin_angles[i]
 		else:
-			wheel.rotate_x(spin)
+			wheel.rotation.x += wheel_spin_angles[i]
 	_update_engine_audio()
 
 func _create_engine_audio() -> void:
@@ -311,6 +314,7 @@ func _build_fallback_car() -> void:
 			wheels.append(wheel)
 			wheel_base_rotations.append(wheel.rotation)
 			imported_wheel_flags.append(false)
+			wheel_spin_angles.append(0.0)
 
 func _add_box(parent: Node3D, node_name: String, size: Vector3, at: Vector3, material: Material) -> void:
 	var mesh_node := MeshInstance3D.new()

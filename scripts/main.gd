@@ -130,7 +130,7 @@ func _load_vehicle_model(vehicle_id: String) -> Node3D:
 		push_warning("CROWN: vehicle model resource is not a PackedScene: " + model_path)
 		return null
 	if vehicle_id == "bugatti":
-		push_warning("CROWN: Bugatti model missing. Add mods/vehicles/bugatti_chiron.glb")
+		push_warning("CROWN: Bugatti model missing. Add mods/vehicles/bugatti_chiron.glb or mods/vehicles/free_bugatti_chiron.glb")
 		return null
 	var catalog: Array[Dictionary] = ModManager.get_vehicle_catalog()
 	if not catalog.is_empty():

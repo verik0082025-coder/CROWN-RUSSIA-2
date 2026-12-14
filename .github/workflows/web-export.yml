@@ -32,8 +32,8 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -O templates.tpz
           unzip -q templates.tpz -d templates
-          cp templates/templates/web_debug.zip "$HOME/.local/share/godot/export_templates/4.3.stable/"
-          cp templates/templates/web_release.zip "$HOME/.local/share/godot/export_templates/4.3.stable/"
+          cp templates/templates/web_debug.zip "$HOME/.local/share/godot/export_templates/4.3.stable/web_nothreads_debug.zip"
+          cp templates/templates/web_release.zip "$HOME/.local/share/godot/export_templates/4.3.stable/web_nothreads_release.zip"
 
       - name: Import and validate project
         run: |

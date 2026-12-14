@@ -1,0 +1,61 @@
+name: Build CROWN RUSSIA 2 Web
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - yandex-games-web-export
+    paths:
+      - 'project.godot'
+      - 'scenes/**'
+      - 'scripts/**'
+      - 'assets/**'
+      - 'mods/**'
+      - 'export_presets.cfg'
+      - '.github/workflows/web-export.yml'
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Godot 4.3 editor
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -O godot.zip
+          unzip -q godot.zip -d godot-bin
+          chmod +x godot-bin/Godot_v4.3-stable_linux.x86_64
+
+      - name: Install matching Web export templates
+        run: |
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -O templates.tpz
+          unzip -q templates.tpz -d templates
+          cp templates/templates/web_debug.zip "$HOME/.local/share/godot/export_templates/4.3.stable/"
+          cp templates/templates/web_release.zip "$HOME/.local/share/godot/export_templates/4.3.stable/"
+
+      - name: Import and validate project
+        run: |
+          ./godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --import
+          ./godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --editor --verbose --path . --quit 2>&1 | tee godot-web-validation.log
+          if grep -Eq "SCRIPT ERROR|Failed to load script|Parse Error:" godot-web-validation.log; then
+            echo "Godot script validation failed; refusing to export Web build."
+            exit 1
+          fi
+
+      - name: Export Web build
+        run: |
+          mkdir -p build/web
+          ./godot-bin/Godot_v4.3-stable_linux.x86_64 --headless --path . --export-release "Web" build/web/index.html
+          test -s build/web/index.html
+          test -s build/web/index.js
+          test -s build/web/index.wasm
+          test -s build/web/index.pck
+
+      - name: Upload Web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: CROWN-RUSSIA-2-Web-Yandex-Games
+          path: build/web/
+          if-no-files-found: error
